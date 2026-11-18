@@ -57,6 +57,9 @@ ns.MarksTab.refresh = refresh
 local function build(frame)
     ns.MarksTab.built = true
     local font = (ns.Theme and ns.Theme.font) or "GameFontNormal"
+    local heading = frame:CreateFontString(nil, "OVERLAY", font)
+    heading:SetPoint("TOPLEFT", 16, -12)
+    heading:SetText("Marks")
     for i = 1, MAX_LINES do
         local text = frame:CreateFontString(nil, "OVERLAY", font)
         text:SetPoint("TOPLEFT", 16, -40 - (i - 1) * 14)

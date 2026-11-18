@@ -149,6 +149,7 @@ _CORE_FUNCTIONS: tuple[str, ...] = (
     "C_Item.DoesItemExistByID",
     "C_Item.RequestLoadItemDataByID",
     "C_Item.GetItemInfoInstant",
+    "EJ_IsSearchFinished",
 )
 
 _CORE_EVENTS: tuple[str, ...] = (
@@ -170,6 +171,8 @@ _CORE_EVENTS: tuple[str, ...] = (
     "ADDON_ACTION_BLOCKED",
     "CHAT_MSG_LOOT",
     "QUEST_TURNED_IN",
+    "ITEM_DATA_LOAD_RESULT",
+    "EJ_LOOT_DATA_RECIEVED",
 )
 
 _CORE_TEMPLATES: tuple[str, ...] = (

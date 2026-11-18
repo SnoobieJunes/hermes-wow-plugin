@@ -44,8 +44,11 @@ local function make_button(tab)
     end
     local theme = ns.Theme
     local button = CreateFrame("Button", nil, ns.Window.frame, remember(theme.templates.button))
-    button:SetSize(110, 22)
-    button:SetPoint("TOPLEFT", 16 + index * 116, -28)
+    -- [2026-11-18 T-067] Left rail, below the template title. The old top
+    -- row sat on the title bar and ran into the scroll frame, so a player
+    -- could see a window and not reach a tab.
+    button:SetSize(108, 22)
+    button:SetPoint("TOPLEFT", 12, -36 - index * 26)
     button:SetText(tab.id:sub(1, 1):upper() .. tab.id:sub(2))
     button:SetScript("OnClick", function()
         ns.Window.show_tab(tab.id)
@@ -118,8 +121,16 @@ function ns.Window.build()
         ns.Window.close()
     end)
     local scroll = CreateFrame("ScrollFrame", nil, frame, remember(theme.templates.scroll))
-    scroll:SetPoint("TOPLEFT", 16, -32)
-    scroll:SetPoint("BOTTOMRIGHT", -16, 28)
+    scroll:SetPoint("TOPLEFT", 128, -32)
+    scroll:SetPoint("BOTTOMRIGHT", -8, 28)
+    -- [2026-11-18 T-067] The stock scroll template is mouse-enabled and had
+    -- no child. It covered the tab and ate every click. Hide it; the tabs
+    -- are not a scroll box.
+    scroll:Hide()
+    pcall(scroll.EnableMouse, scroll, false)
+    local title = frame:CreateFontString(nil, "OVERLAY", theme.font)
+    title:SetPoint("TOP", 0, -5)
+    title:SetText("Guildhall")
     local status = frame:CreateFontString(nil, "OVERLAY", theme.font)
     status:SetPoint("BOTTOMLEFT", 12, 8)
     ns.Window.frame = frame
@@ -171,8 +182,9 @@ function ns.Window.show_tab(tab_id)
             -- strip above and the status line below.
             if tab.container == nil then
                 local container = CreateFrame("Frame", nil, ns.Window.frame)
-                container:SetPoint("TOPLEFT", 0, -56)
-                container:SetPoint("BOTTOMRIGHT", 0, 24)
+                container:SetPoint("TOPLEFT", 128, -32)
+                container:SetPoint("BOTTOMRIGHT", -8, 24)
+                container:EnableMouse(true)
                 tab.container = container
             end
             if not tab.built then

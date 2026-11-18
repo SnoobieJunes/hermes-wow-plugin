@@ -71,13 +71,25 @@ local function build(frame)
     -- could display posts but never create one in game.
     local theme = ns.Theme or {}
     local templates = theme.templates or {}
+    local heading = frame:CreateFontString(nil, "OVERLAY", font)
+    heading:SetPoint("TOPLEFT", 16, -12)
+    heading:SetText("Board")
     local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     edit:SetSize(420, 24)
     edit:SetPoint("TOPLEFT", 20, -40 - MAX_LINES * 14 - 16)
-    -- [2026-11-11 T-057] Guarded: not every widget surface (the headless
-    -- stub included) models EditBox focus methods; losing auto-focus
-    -- control must never stop the tab building.
+    -- [2026-11-18 T-067] Stock edit boxes inherit a font that can draw blank
+    -- on this client. A highlight font plus a dark plate makes the box a
+    -- place you can see you are typing.
     pcall(edit.SetAutoFocus, edit, false)
+    pcall(edit.SetFontObject, edit, "GameFontHighlight")
+    pcall(edit.SetTextInsets, edit, 8, 6, 0, 0)
+    pcall(edit.EnableMouse, edit, true)
+    if type(frame.CreateTexture) == "function" then
+        local bg = frame:CreateTexture(nil, "BACKGROUND")
+        pcall(bg.SetColorTexture, bg, 0, 0, 0, 0.65)
+        bg:SetPoint("TOPLEFT", edit, "TOPLEFT", -6, 4)
+        bg:SetPoint("BOTTOMRIGHT", edit, "BOTTOMRIGHT", 4, -4)
+    end
     local post = CreateFrame("Button", nil, frame, templates.button or "UIPanelButtonTemplate")
     post:SetSize(90, 24)
     post:SetPoint("LEFT", edit, "RIGHT", 8, 0)

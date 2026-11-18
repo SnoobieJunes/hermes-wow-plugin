@@ -350,7 +350,7 @@ end
 
 -- [2026-11-17 T-062] Paste or shift-click. An id the client says does not
 -- exist is refused. An id it cannot resolve yet is stored pending.
-function ns.Wishlist.add_id(item)
+function ns.Wishlist.add_id(item, priority)
     local id = item_id(item)
     if id == nil then
         return nil, "bad-id"
@@ -360,10 +360,14 @@ function ns.Wishlist.add_id(item)
         return nil, "unknown-id"
     end
     request_item(id)
-    return ns.Wishlist.upsert({ item = id, pending = item_name(id) == nil })
+    return ns.Wishlist.upsert({
+        item = id,
+        priority = priority,
+        pending = item_name(id) == nil,
+    })
 end
 
-function ns.Wishlist.add_link(link)
+function ns.Wishlist.add_link(link, priority)
     if type(link) ~= "string" then
         return nil, "bad-link"
     end
@@ -371,19 +375,17 @@ function ns.Wishlist.add_link(link)
     if id == nil then
         return nil, "bad-link"
     end
-    return ns.Wishlist.add_id(id)
+    return ns.Wishlist.add_id(id, priority)
 end
 
--- [2026-11-17 T-062] Journal search. EJ_GetSearchResult's documented returns
--- are empty in the 1.60.1 index, so a row is an item id from an item link in
--- any return, else the first numeric return. An empty or missing journal
--- says so; it does not pretend the search succeeded with a blank list.
+-- [2026-11-18 T-067] Only an item link is an item id. The first number from
+-- EJ_GetSearchResult is a journal loot id, not an item id (Warcraft Wiki,
+-- Forever 1.60.1). A row with no link is not added.
 ns.Wishlist._rows = {}
 ns.Wishlist.note = ""
-
+ns.Wishlist._query = ""
 local function journal_item(...)
     local n = select("#", ...)
-    local first = nil
     for i = 1, n do
         local value = select(i, ...)
         if type(value) == "string" then
@@ -391,27 +393,12 @@ local function journal_item(...)
             if id ~= nil then
                 return id, value
             end
-        elseif first == nil and type(value) == "number" and value >= 1 then
-            first = value
         end
     end
-    return first, nil
+    return nil, nil
 end
 
-function ns.Wishlist.search(query)
-    ns.Wishlist._rows = {}
-    if type(query) ~= "string" then
-        query = ""
-    end
-    if type(EJ_SetSearch) ~= "function" or type(EJ_GetSearchResult) ~= "function" then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    local set_ok = pcall(EJ_SetSearch, query)
-    if not set_ok then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
+local function collect_results()
     local count = 0
     if type(EJ_GetNumSearchResults) == "function" then
         local count_ok, n = pcall(EJ_GetNumSearchResults)
@@ -419,6 +406,7 @@ function ns.Wishlist.search(query)
             count = n
         end
     end
+    ns.Wishlist._rows = {}
     if count < 1 then
         ns.Wishlist.note = "journal returned nothing"
         return ns.Wishlist._rows, ns.Wishlist.note
@@ -442,14 +430,60 @@ function ns.Wishlist.search(query)
         end
     end
     if #ns.Wishlist._rows == 0 then
-        ns.Wishlist.note = "journal returned nothing"
+        ns.Wishlist.note = "journal rows have no item link yet"
     else
         ns.Wishlist.note = ""
     end
     return ns.Wishlist._rows, ns.Wishlist.note
 end
 
-function ns.Wishlist.add_result(index)
+function ns.Wishlist.search(query)
+    ns.Wishlist._rows = {}
+    if type(query) ~= "string" then
+        query = ""
+    end
+    if type(EJ_SetSearch) ~= "function" or type(EJ_GetSearchResult) ~= "function" then
+        ns.Wishlist.note = "journal returned nothing"
+        return ns.Wishlist._rows, ns.Wishlist.note
+    end
+    local set_ok = pcall(EJ_SetSearch, query)
+    if not set_ok then
+        ns.Wishlist.note = "journal returned nothing"
+        return ns.Wishlist._rows, ns.Wishlist.note
+    end
+    ns.Wishlist._query = query
+    -- [2026-11-18 T-067] Blizzard's journal finishes on EJ_IsSearchFinished,
+    -- not in the same call as EJ_SetSearch. A false answer means keep waiting.
+    -- A missing function or a nil stub is treated as already finished so the
+    -- headless empty-journal case still reports nothing.
+    if type(EJ_IsSearchFinished) == "function" then
+        local done_ok, done = pcall(EJ_IsSearchFinished)
+        if done_ok and done == false then
+            ns.Wishlist.note = "searching"
+            return ns.Wishlist._rows, ns.Wishlist.note
+        end
+    end
+    return collect_results()
+end
+
+-- [2026-11-18 T-067] Re-read the journal without calling EJ_SetSearch again.
+-- Calling SetSearch on every poll restarts the search, so it never finishes.
+function ns.Wishlist.poll()
+    if type(EJ_IsSearchFinished) == "function" then
+        local done_ok, done = pcall(EJ_IsSearchFinished)
+        if done_ok and done == false then
+            ns.Wishlist.note = "searching"
+            return ns.Wishlist._rows, ns.Wishlist.note
+        end
+    end
+    if type(EJ_GetSearchResult) ~= "function" then
+        ns.Wishlist.note = "journal returned nothing"
+        return ns.Wishlist._rows, ns.Wishlist.note
+    end
+    return collect_results()
+end
+
+function ns.Wishlist.add_result(index, priority)
     local row = ns.Wishlist._rows[index]
     if type(row) ~= "table" then
         return nil, "missing"
@@ -459,6 +493,7 @@ function ns.Wishlist.add_result(index)
         name = row.name,
         instance = row.instance,
         encounter = row.encounter,
+        priority = priority,
     })
 end
 
@@ -497,9 +532,14 @@ function ns.Wishlist.browse(tier, instance, encounter)
         local name = nil
         if type(info) == "table" then
             id = item_id(info.itemID)
+            name = info.name
+            if id == nil and type(info.link) == "string" then
+                id = tonumber(info.link:match("item:(%d+)"))
+                name = name or info.link:match("%[(.-)%]")
+            end
             if id == nil and type(info.itemLink) == "string" then
                 id = tonumber(info.itemLink:match("item:(%d+)"))
-                name = info.itemLink:match("%[(.-)%]")
+                name = name or info.itemLink:match("%[(.-)%]")
             end
         elseif type(info) == "number" then
             id = item_id(info)
@@ -557,6 +597,46 @@ end
 if type(ns.Dispatch) == "table" and type(ns.Dispatch.Register) == "function" then
     if ns.Dispatch:Register("CHAT_MSG_LOOT") and type(ns.Dispatch.On) == "function" then
         ns.Dispatch:On("CHAT_MSG_LOOT", on_loot)
+    end
+    -- [2026-11-18 T-067] RequestLoadItemDataByID is async. Without this
+    -- event a pasted id stays pending after the client has the name.
+    if ns.Dispatch:Register("ITEM_DATA_LOAD_RESULT") then
+        ns.Dispatch:On("ITEM_DATA_LOAD_RESULT", function(loaded_id, success)
+            if success ~= true then
+                return
+            end
+            local id = item_id(loaded_id)
+            if id == nil then
+                return
+            end
+            local existing = held(self_name(), id)
+            if existing == nil or not existing.pending then
+                return
+            end
+            local name = item_name(id)
+            if name == nil then
+                return
+            end
+            ns.Wishlist.upsert({
+                item = id,
+                priority = existing.priority,
+                note = existing.note,
+                slot = existing.slot,
+                class = existing.class,
+                instance = existing.instance,
+                encounter = existing.encounter,
+                name = name,
+                looted = existing.looted,
+                pending = false,
+            })
+        end)
+    end
+    if ns.Dispatch:Register("EJ_LOOT_DATA_RECIEVED") then
+        ns.Dispatch:On("EJ_LOOT_DATA_RECIEVED", function()
+            if ns.Wishlist.note == "journal rows have no item link yet" then
+                ns.Wishlist.poll()
+            end
+        end)
     end
 end
 

@@ -78,6 +78,26 @@ def test_two_bis_wishes_conflict_and_replicate() -> None:
     assert ann.errors == [] and bob.errors == []
 
 
+def test_wishlist_tab_add_and_rules_toggle() -> None:
+    world = World(index=minimal_api_index(), rng_seed=64001)
+    world.set_network(loss_rate=0, duplicate_rate=0)
+    officer = world.client("Off", rank=1)
+    officer.load_addon(ADDON)
+    assert officer.run_lua('return Guildhall.Window.show_tab("wishlist")') is True
+    assert officer.run_lua('return Guildhall.WishlistTab.add_text("19019", "BIS")')
+    assert _mine(officer).startswith("19019:BIS:")
+    assert officer.run_lua('return Guildhall.Window.show_tab("rules")') is True
+    assert officer.run_lua('return Guildhall.RulesTab.toggle("quest_crew", false)') is True
+    assert officer.run_lua('return Guildhall.Rules.allows("quest_crew")') is True
+    member = world.client("Ann", rank=2)
+    member.load_addon(ADDON)
+    assert member.run_lua('return Guildhall.Window.show_tab("rules")') is True
+    assert member.run_lua('return Guildhall.RulesTab.toggle("quest_crew", false)') is None
+    assert member.run_lua("return Guildhall.RulesTab.feedback") == (
+        "Only an officer can change rules."
+    )
+
+
 def test_empty_journal_says_so_and_pasted_id_still_adds() -> None:
     _, ann, _bob = _world(62004)
     assert ann.run_lua('return Guildhall.Window.show_tab("wishlist")') is True

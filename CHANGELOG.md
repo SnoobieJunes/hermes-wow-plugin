@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-18 — T-067 — Guildhall's window is a left tab rail with the form at the top of Wishlist: paste or shift-click an item, pick BIS or upgrade, search the journal and click a result. Rules has a Turn on / Turn off button per row. The empty scroll frame that was eating clicks is hidden. Not yet retested in the live client.
 2026-11-17 — T-063 — Officers can turn participation rules on: a quest with 3 or more guildmates, or a majority of the party, pays Marks, and the old boss, battleground and attendance payouts stay off until an officer enables them. Not yet retested in the live client.
 2026-11-17 — T-062 — Guildhall has a Wishlist tab: search the Encounter Journal or paste any item id, keep up to 40 wishes per character, and see when two people both want the same piece as BIS. An item the client has not loaded yet stays marked pending. Not yet retested in the live client.
 2026-11-17 — T-061 — Guildhall's spec now describes a journal wishlist, officer-written participation rules, and staked RP quests whose gold reward is an IOU the addon never sends (no user-visible change)

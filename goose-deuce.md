@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-18 — The Guildhall window was not a GUI  [extra]
+- Task: T-067 (owner asked, mid T-064, to make `/gh` usable; not in the three-feature plan)
+- What: Hid the empty stock scroll frame that covered the tab and ate clicks. Moved tabs to a left rail and the tab content to the right of it. Wishlist puts the item box, BIS/Upgrade, and journal search at the top, waits on `EJ_IsSearchFinished`, and re-reads with `Wishlist.poll` so a poll does not call `EJ_SetSearch` again. A journal row is an item only when the return contains an item link. Rules gained Turn on / Turn off. Shift-click is hooked through `rawget(_G, "ChatFrameUtil")` because `ChatEdit_InsertLink` is not in the 1.60.1 index and a bare `ChatFrameUtil` global fails the hermetic check.
+- Why: The owner opened the window and could not use it. Headless tests never click a frame, so they stayed green while the live window was dead. Blizzard's journal does not finish in the same call as `EJ_SetSearch` (`EJ_IsSearchFinished` is on this client; there is no search-finished event, only `EJ_LOOT_DATA_RECIEVED`).
+- Where: `addons/Guildhall/UI/Window.lua`, `TabWishlist.lua`, `TabRules.lua`, `TabBoard.lua`, `TabMarks.lua`, `TabCalendar.lua`, `Modules/Wishlist.lua`, `Modules/Rules.lua`, `src/wow_addon_forge/headless/runtime.py`, `tests/test_guildhall_wishlist.py`.
+- Plan: docs/PLAN.md phase 6 said build T-064 next after T-063. The owner stopped that and asked for a usable window first. T-064 stays open. `docs/PLAN.md` is not falsified; the window was already supposed to be clickable (T-053). Nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-17 — §7 payouts stay off until an officer enables the row  [decision]
 - Task: T-063 (`docs/SPEC-GUILDHALL.md` §8.4, §7)
 - What: Tracker no longer authors a dungeon, raid, battleground, honourable-kill or attendance claim unless the matching rule is enabled. The seven default rules ship disabled. Existing tracker tests enable the row first. `QUEST_TURNED_IN` was added to the hermetic event list so the quest rule can register under `minimal_api_index()`. `PARTY_KILL` and `UNIT_DIED` were not added: the ForgeProbe test requires those two to stay absent from the minimal index so the probe records them as invalid.

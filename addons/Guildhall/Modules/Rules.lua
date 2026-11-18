@@ -167,6 +167,28 @@ function ns.Rules.enable(id)
     return true
 end
 
+-- [2026-11-18 T-067] The rules tab toggles a row. Same officer gate as enable.
+function ns.Rules.disable(id)
+    local self = self_name()
+    if not is_officer(self) then
+        return nil, "not-allowed"
+    end
+    local base = fold()[id]
+    if base == nil then
+        return nil, "missing"
+    end
+    author("rule.set", {
+        id = id,
+        name = base.name,
+        trigger = base.trigger,
+        min_guild = base.min_guild or 0,
+        majority = base.majority == true,
+        pay = base.pay or 1,
+        enabled = false,
+    })
+    return true
+end
+
 function ns.Rules.set(spec)
     local self = self_name()
     if not is_officer(self) then
