@@ -7,12 +7,33 @@
       Why: Headless passes are not in-game passes (LOOP.md rule 9).
       Accept: INGAME-CHECKLIST lines 6–12 carry results from the live client; every FAIL has a task.
       Touches: `docs/INGAME-CHECKLIST.md`, `TASKS.md`, `CHANGELOG.md`   Depends: T-035, T-023   Gated: owner
+- [ ] T-062 — Guildhall Wishlist: journal picker and guild conflicts
+      Why: Players plan a max-level character before the 2026-12-09 raids; the guild needs to see who wants the same drop (SPEC-GUILDHALL §8.9, approved 2026-11-17).
+      Accept: Built through the plugin's tools. Headless: `wish.upsert` stores up to 40 items per character, is self-only, and last-writer-wins per item id (a second upsert replaces; a 41st is rejected); `wish.clear` removes one; a wish naming another character is rejected; an unresolved id is kept and marked pending; the guild view groups by item and flags two `BIS` wishes on the same id; a fake journal search returns a loot row the picker can add; an empty journal still accepts a pasted id and the tab says the journal returned nothing; a `CHAT_MSG_LOOT` line for an item on the author's list marks that wish looted. `wow_check` verdict `pass`. Full gate green.
+      Touches: `addons/Guildhall/Modules/Wishlist.lua`, `addons/Guildhall/UI/TabWishlist.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: none   Gated: none
+- [ ] T-063 — Guildhall participation rules: officer-authored Marks criteria
+      Why: Officers need to name what play pays, including a quest with 3+ guildmates and a majority party, without a combat log (SPEC-GUILDHALL §8.4, approved 2026-11-17).
+      Accept: Built through the plugin's tools. Headless: an officer `rule.set` for `quest_turnin` with min guildmates 3 authors one `marks.claim` when `QUEST_TURNED_IN` fires and the group snapshot has 3 guildmates, and none when it has 2; a majority rule pays at 2 of 3 and 3 of 5 and not at 2 of 5; a member's `rule.set` is rejected; the §7 rows and the two quest defaults exist and author nothing until an officer enables them; a kill rule does not fire when the GUID is secret; a fired rule uses the existing claim pipeline (half the named guildmates attest, otherwise the officer queue) and does not open a second payout path. Does not claim the battleground win bonus or the dungeon-completed row (those stay T-048). `wow_check` verdict `pass`. Full gate green.
+      Touches: `addons/Guildhall/Modules/Rules.lua`, `addons/Guildhall/Modules/Tracker.lua`, `addons/Guildhall/UI/TabRules.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-062   Gated: none
+- [ ] T-064 — Guildhall NPC-RP: staked quests, letter hand-in, gold IOU
+      Why: Members need to post kill, collect, and turn-in quests and hand them in inside the addon, without the addon sending gold or mail (SPEC-GUILDHALL §8.8, approved 2026-11-17).
+      Accept: Built through the plugin's tools. Headless: a member `rp.post` locks `stake × slots` and is rejected when that exceeds balance; `rp.cancel` refunds unfilled slots; `rp.resolve` transfers one slot's stake and is rejected when the resolver is the submitter; an officer pool post is refused when `rpPoolWeekly` is 0 and when it would exceed the remaining cap, and an accepted pool resolve grants Marks without changing the officer's balance; `rp.submit` carries the counts and a per-kill tick authors no record; `rp.paid_gold` and `rp.got_gold` are visible and change no Marks balance; a solo submit waits for the giver, and a submit naming guildmates pays only once half of them have a matching submit or Tracker claim. `wow_check` verdict `pass`. Full gate green.
+      Touches: `addons/Guildhall/Modules/Quests.lua`, `addons/Guildhall/UI/TabQuests.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-062, T-063   Gated: none
 - [ ] T-059 — Discord bridge relay: game ⇄ Discord, end to end
       Why: The bridge contract (SPEC-PLUGIN §7) moves records through files only; the demo's closing beat needs a real Discord channel so the round trip is visible (SPEC-GUILDHALL §10).
       Accept: `scripts/discord_bridge.py poll|once` POSTs each new outbox record to a Discord incoming webhook, and `send` pushes a Discord-sourced post into `Inbox.lua` for the addon to apply on `/reload`; the webhook URL is read from `$GUILDHALL_DISCORD_WEBHOOK` (or `--webhook`) and is never committed. Live: a board post appears in the channel, and a `send` appears on the board after `/reload`. A unit test covers the webhook POST and the record shape against a mocked HTTP layer. Full gate green.
       Touches: `scripts/discord_bridge.py`, `tests/`, `TASKS.md`, `CHANGELOG.md`   Depends: T-023   Gated: none
+      Note: resequenced behind T-062..T-064 on 2026-11-17 (owner three-feature plan). The script shipped in 1d30097; the live round trip in Accept is still open. Do not close this on the script alone.
 
 ## Later
+- [ ] T-065 — Probe whether kill GUIDs are readable
+      Why: `PARTY_KILL` and `UNIT_DIED` are secret when unit identity is restricted. Kill rules and kill objectives must stay off until the live client says the GUID is readable (SPEC-GUILDHALL §2.2, §8.4).
+      Accept: `docs/INGAME-CHECKLIST.md` gains lines outside section A (the five-result guard covers file lines 10–23 and stays untouched) recording whether `PARTY_KILL` and `UNIT_DIED` GUIDs arrive non-secret in the open world and inside an instance, each a dated PASS or FAIL with the build token. If either is secret, the line says kill auto-count stays off. The probe does not register `COMBAT_LOG_EVENT_UNFILTERED`.
+      Touches: `addons/ForgeProbe/`, `docs/INGAME-CHECKLIST.md`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: none   Gated: owner
+- [ ] T-066 — Live check of the Encounter Journal loot list
+      Why: The wishlist browser is only as good as this client's journal. An empty Forever journal is a recorded result, not a silent pass (SPEC-GUILDHALL §8.9).
+      Accept: After T-062 is installed, `docs/INGAME-CHECKLIST.md` records whether journal search or browse returns Blackmaw Hold, Shaper's Terrace, or the 2026-12-09 raids on the live 1.60.1 client. An empty journal is a dated result, and the line says shift-click still works. Section A's five-result guard stays untouched.
+      Touches: `docs/INGAME-CHECKLIST.md`, `TASKS.md`, `CHANGELOG.md`   Depends: T-062   Gated: owner
 - [ ] T-049 — Mirror: remaining Discord commands and outbox kinds
       Why: SPEC-GUILDHALL §10 also promises `event`, `grant` and `approve` inbox commands and sign-up summaries, order requests and Marks milestones in the outbox; T-023 shipped the board round trip and refuses the rest as unsupported (goose-deuce.md 2026-11-11 "Mirror widened Board with an origin tag; remaining §10 surface deferred").
       Accept: Headless: a pushed `event` command creates the event on an officer load and refuses on a member load; `grant` and `approve` follow the Marks officer rules; a sign-up writes a summary line and an approved claim crossing a 50-Mark milestone writes a milestone line. `wow_check` verdict `pass`. Full gate green.
@@ -23,7 +44,7 @@
       Touches: `src/wow_addon_forge/blocks/sync/`, `src/wow_addon_forge/blocks/log/`, `tests/`, `CHANGELOG.md`, `TASKS.md`, `goose-deuce.md`   Depends: T-017   Gated: none
 - [ ] T-048 — Tracker: battleground win bonus and dungeon-completed row
       Why: SPEC-GUILDHALL §7 pays +2 for a battleground win and 15 for a completed dungeon; T-022 could not detect either honestly (goose-deuce.md 2026-11-11 "Tracker ships without the BG win bonus and the dungeon-completed row").
-      Accept: After T-035's probe results name a usable faction read and completion signal: headless, a won battleground claims 7 and a lost one 5; a completed dungeon claims 15 once per run. `wow_check` verdict `pass`. Full gate green.
+      Accept: After T-035's probe results name a usable faction read and completion signal: headless, a won battleground claims 7 and a lost one 5; a completed dungeon claims 15 once per run. If T-063 has landed, those rows must be enabled first — the amended spec leaves §7 rows disabled until an officer enables them. `wow_check` verdict `pass`. Full gate green.
       Touches: `addons/Guildhall/Modules/Tracker.lua`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-022, T-035   Gated: none
 - [ ] T-025 — Guildhall Orders: request a craft with tracked phases
       Why: Crafting requests are a daily guild chore that lives in Discord today (SPEC-GUILDHALL §8.5).
@@ -37,14 +58,6 @@
       Why: The long-haul record a returning player comes back to (SPEC-GUILDHALL §8.7).
       Accept: Headless: a level-up, a new mount and a first epic each author one `chron.entry`; entries are private until shared; the guild timeline merges shared entries in time order; duplicates of one milestone are collapsed. `wow_check` verdict `pass`. Full gate green.
       Touches: `addons/Guildhall/Modules/Chronicle.lua`, `addons/Guildhall/UI/TabChronicle.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-019   Gated: none
-- [ ] T-028 — Guildhall Quests and Bounties
-      Why: Guild-made objectives with Marks rewards, including player bounties (SPEC-GUILDHALL §8.8).
-      Accept: Headless: an officer posts each quest type; a member posts one by staking Marks and cannot stake more than their balance; a help-run completes from a Tracker claim with both characters grouped; a bounty claim needs attestation from grouped guildmates or an officer; cancelling refunds the stake; closing pays the reward once. `wow_check` verdict `pass`. Full gate green.
-      Touches: `addons/Guildhall/Modules/Quests.lua`, `addons/Guildhall/UI/TabQuests.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-022   Gated: none
-- [ ] T-029 — Guildhall Wishlist: the long-haul character plan
-      Why: Players plan a character over years; the guild sees who wants what (SPEC-GUILDHALL §8.9).
-      Accept: Headless: `wish.set` stores a target item per slot, is self-only and last-writer-wins; the guild view groups members by wanted item; an unresolvable item id is kept and marked pending. `wow_check` verdict `pass`. Full gate green.
-      Touches: `addons/Guildhall/Modules/Wishlist.lua`, `addons/Guildhall/UI/TabWishlist.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-019   Gated: none
 - [ ] T-030 — Guildhall Plans: personal improvement plans
       Why: Goals that replace parse-chasing (SPEC-GUILDHALL §8.10).
       Accept: Headless: a member sets a plan; an officer sets one for a member and a member cannot set one for another; measured goals read attendance, orders and quests from derived state; no goal type reads combat data. `wow_check` verdict `pass`. Full gate green.
@@ -73,8 +86,14 @@
 ## Blocked
 
 ## Dropped
+- [-] T-028 — Guildhall Quests and Bounties — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
+- [-] T-029 — Guildhall Wishlist: the long-haul character plan — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
 
 ## Done
+- [x] T-061 — Amend the Guildhall spec for wishlist, participation rules, and RP quests (2026-11-17, this commit)
+      Why: The owner approved the three-feature plan on 2026-11-17. The spec still described a one-item-per-slot wishlist and a five-type quest list, and the board still queued those designs.
+      Accept: `docs/SPEC-GUILDHALL.md` §2.2, §2.5, §7, §8.4, §8.8 and §8.9 match the approved plan (journal picker, staked RP quests, gold IOU that never sends mail, officer rule builder, half-group attestation, no combat log). T-028 and T-029 are dropped. T-062, T-063 and T-064 are in Now in that order. T-065 and T-066 are filed `Gated: owner`. No file under `addons/` changes. Full gate green.
+      Touches: `docs/SPEC-GUILDHALL.md`, `docs/PLAN.md`, `README.md`, `CHANGELOG.md`, `TASKS.md`, `goose-deuce.md`   Depends: none   Gated: none
 - [x] T-060 — Harden the Lua 5.1 sandbox against binary chunks and Python attribute access, and honour active Hermes profile home (2026-11-11, this commit)
       Why: Catalog PR review (NousResearch/hermes-agent#154059): Lua 5.1 precompiled binary chunks (`\27Lua`) bypass an unguarded `loadstring`/`load`, Python object attribute access across `lupa` needs an explicit `attribute_filter`, and cache directories should follow `hermes_constants.get_hermes_home()`.
       Accept: `new_runtime(sandbox=True)` sets `string.dump = nil`, wraps `loadstring` and `load` to return `nil, "binary chunks are not allowed"` on `\27`-prefixed chunks or readers, and blocks Python object attribute access via `attribute_filter`; Python rejects `\x1b`-prefixed source before `run_chunk`, `run_chunk_value`, `check_syntax`, `run_addon_chunk`, `luacheck`, `savedvars`, and `wow_test`; `default_cache_dir`, `default_data_dir`, and `default_cursor_dir` resolve via `hermes_constants.get_hermes_home()` with standalone fallback; regression test feeds a `string.dump` chunk back to `loadstring` under `new_runtime(sandbox=True)` and fails cleanly. Full gate green.

@@ -1,6 +1,7 @@
 # PLAN.md — hermes-wow-plugin normative plan
 
-Dated 2026-11-11. Every goose-deuce.md `Plan:` field measures against this file.
+Dated 2026-11-11. Amended 2026-11-17 (T-061): §5 phase 6 order, §6 gold IOU.
+Every goose-deuce.md `Plan:` field measures against this file.
 The two product specs it points at are normative as well:
 `docs/SPEC-PLUGIN.md` (the Hermes plugin) and `docs/SPEC-GUILDHALL.md` (the guild
 addon). Where this file and a spec disagree, this file wins and the spec is fixed.
@@ -112,7 +113,7 @@ tools; the addon is the test that the plugin is real.
 | 3 Plugin: shippable | T-013, T-039, T-014 | Skill, `/wow`, `hermes wow`, settings, catalog-ready baseline. **From here every commit is pinnable.** |
 | 4 The gate | T-041 | The plugin, enabled in Hermes, builds a throwaway addon end to end through its own tools, from a fresh session |
 | 5 Guildhall through the plugin | T-042, T-043, T-020..T-023 | Scaffolded by `wow_new`; Board; events and sign-ups; Marks with automatic tracking; Discord mirror |
-| 6 Polish and breadth | T-024, T-025..T-034 | Desktop pane, then the remaining Guildhall modules in spec order |
+| 6 Polish and breadth | T-024 (done), T-062..T-064, then T-025..T-027, T-030..T-034 | Desktop pane done. Next Guildhall work is the owner-ordered three: wishlist, participation rules, RP quests. T-028 and T-029 were dropped when that plan replaced §8.8 and §8.9. The other modules stay in spec order after those three. |
 | 7 Owner | T-035..T-038 | In-game probe and acceptance, push, catalog PR, demo, form |
 
 Rules that make the order real:
@@ -140,7 +141,9 @@ the Discord mirror are at risk.
 ## 6. Non-goals
 
 - No GDKP or any gold-bid loot system. Marks are an internal, non-tradeable
-  guild currency earned by participation; the addon never moves gold.
+  guild currency earned by participation; the addon never moves gold. A gold
+  amount on an RP quest is an IOU — two self-reports, never a send
+  (SPEC-GUILDHALL §2.5, §8.8). Wishlist does not bid, roll, or assign loot.
 - No combat-log parsing, damage meters, or anything that needs combat data.
 - No input automation, memory reading, or any channel besides the files the
   game reads and writes.

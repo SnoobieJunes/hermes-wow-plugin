@@ -1,6 +1,7 @@
 # SPEC-GUILDHALL.md — the Guildhall guild addon
 
-Dated 2026-11-11. Normative. Governed by `docs/PLAN.md`.
+Dated 2026-11-11. Amended 2026-11-17 (T-061): §2.2, §2.5, §7, §8.4, §8.8, §8.9.
+Normative. Governed by `docs/PLAN.md`.
 Working title `Guildhall`; slash commands `/guildhall` and `/gh`.
 
 Guildhall is built only through the `wow-addon-forge` plugin's tools, and only
@@ -11,8 +12,9 @@ building blocks. Sections 4–6 describe the behaviour those blocks must have.
 ## 1. What it is
 
 One addon that gives a guild its own space inside the game: a board, events with
-sign-ups, an internal currency earned automatically by playing together, work
-orders, a roster, a shared history, guild-made quests, and a mirror to Discord.
+sign-ups, an internal currency earned by playing together under officer-written
+rules, a gear wishlist, work orders, a roster, a shared history, guild-made
+quests, and a mirror to Discord.
 It needs no server and no companion app for members. Guildmates who run it sync
 with each other over the guild addon channel.
 
@@ -24,13 +26,17 @@ These are constraints, not preferences. Code that breaks one is wrong.
    name is looked up in the API index before it is written.
 2. No combat data. No combat-log events, no unit health or aura reads, no
    arithmetic on anything a unit or combat API returned. Where an event payload
-   might be secret, test it with `issecretvalue` and drop it.
+   might be secret, test it with `issecretvalue` and drop it. A kill rule or
+   kill objective whose creature GUID is secret does not count.
 3. No sends while an addon restriction is active. Before every addon message,
    ask `C_RestrictedActions.IsAddOnRestrictionActive` for each regime; if any is
    active, queue and flush on `ADDON_RESTRICTION_STATE_CHANGED`.
 4. No protected actions, no secure frames, no taint: Guildhall creates plain
    frames only and never touches Blizzard's secure UI.
-5. No gold handling. The addon never trades, mails or bids gold.
+5. No gold handling. The addon never trades, mails, bids, or attaches gold.
+   A quest may display a gold amount as an IOU. Clearing it is two self-reports
+   (`rp.paid_gold`, `rp.got_gold`) and never a call to `SendMail`,
+   `SetSendMailMoney`, `TakeInboxMoney`, or `C_SecureTransfer.SendMail`.
 6. Free, readable, no advertising, no donation prompts.
 7. Events are registered only when `C_EventUtils.IsEventValid(name)` is true.
    A missing event disables the feature that needs it and says so in the UI.
@@ -150,7 +156,8 @@ Marks are an internal, non-tradeable count per character (rolled up per account
 alias when a member links alts). The name is a setting. Marks are earned by
 taking part, automatically.
 
-**Earning rules** (defaults; all settings, each with a daily cap):
+**Earning rules** (the default rule set of §8.4; each row is disabled until an
+officer enables it, and each has a daily cap):
 
 | Activity | Condition | Marks |
 |---|---|---|
@@ -161,7 +168,7 @@ taking part, automatically.
 | World PvP | Per 5 honourable kills while grouped with guildmates | 1 |
 | Scheduled guild event attended | In the event's group inside its time window | 10 |
 | Work order crafted | Requester confirms receipt | 10 |
-| Guild quest or bounty completed | As posted | as posted |
+| RP quest completed | Stake transferred, or a pool grant inside the weekly cap | as posted |
 | Officer grant or deduction | Any, with a reason | any |
 
 **How it stays automatic and honest:**
@@ -175,9 +182,13 @@ taking part, automatically.
    the officer queue for a one-click approval.
 4. `marks.grant`, `marks.deduct` and `marks.spend` are officer kinds.
 5. Balance = approved claims + grants − deductions − spends, per §4.
+6. A gold IOU is not a balance. It is display state on an RP quest (§8.8)
+   and never a spend, a grant, or a mail.
+7. An officer pool grant on an RP quest creates Marks. It is not taken from
+   the officer's balance, and it is capped by `rpPoolWeekly` (default 0).
 
-Members may stake their own Marks as the reward on a quest or bounty; staking
-is a spend that is refunded if the quest is cancelled.
+Members may stake their own Marks as the per-slot reward on an RP quest (§8.8).
+Staking is a spend that is refunded for each slot the quest never fills.
 
 ## 8. Modules
 
@@ -218,6 +229,37 @@ restriction lifts. What the live client actually delivers for each event is
 recorded by ForgeProbe; a detection the probe shows unusable is switched off and
 its activity falls back to officer grants.
 
+Officers edit what those detections pay. The rules live in their own module
+(deleting it removes the feature and leaves Tracker's built-in detectors).
+Kinds: `rule.set` and `rule.clear` (officer). A rule names a trigger from a
+closed set — `quest_turnin`, `loot`, `bag`, `kill`, `encounter`, `instance`,
+`bg`, `event`, `button` — an optional subject (creature id, item id, quest id,
+or any), a count, a group predicate, a Marks amount, a daily cap, and a dedupe
+(day, instance, or once). The group predicate is a minimum guildmate count
+and/or majority, where majority means guildmates ≥ ceil(party / 2): 2 of 3,
+3 of 5. The snapshot is `UnitIsInMyGuild` at the event, the same call Tracker
+already uses. There is no combat-log trigger and no scripting box.
+
+The §7 table is that default set, present and disabled until an officer
+enables each row, so a guild is not paid before it opts in. Two further
+defaults ship the same way: any `QUEST_TURNED_IN` with 3 or more guildmates
+pays 1, and any `QUEST_TURNED_IN` with a majority of the party pays 1. A fired
+rule authors the existing `marks.claim` with the rule id in the dedupe key.
+It does not open a second payout path. Attestation stays §7: half the named
+guildmates, otherwise the officer queue.
+
+`button` has no detector. The member clicks, and the claim still needs
+attestation or an officer. Kill triggers use `PARTY_KILL` or `UNIT_DIED` only
+when the GUID is not secret and `C_CreatureInfo.GetCreatureID` matches the
+subject. A secret GUID is dropped. Kill rules stay disabled until a live probe
+records a readable GUID; the other triggers do not wait on that probe. An item
+subject uses the wishlist picker (§8.9). A creature subject is the player's
+current target, dropped if the GUID is secret.
+
+Every member can read the active rules. Only officers edit. The tab is Rules.
+The battleground win bonus and the dungeon-completed row stay the open
+detection gap (T-048); making the table editable does not close that gap.
+
 ### 8.5 Orders
 Request-a-craft with tracked phases: `ordered → materials sent → materials
 received → in progress → complete → shipped → received`. Kinds:
@@ -239,20 +281,115 @@ milestones, first boss kills, guild anniversaries. Kinds: `chron.entry`
 (member, self only). Private by default per character, shared by a toggle.
 Tab: personal and guild timelines.
 
-### 8.8 Quests and Bounties
-Guild-made objectives with Marks rewards. Kinds: `quest.post` (officer, or
-member when staking own Marks), `quest.claim`, `quest.attest`, `quest.close`.
-Types: help-run (verified by a Tracker claim with both characters in the
-group), donation (confirmed by the recipient), craft (links an order), custom
-(officer confirms), bounty (a named player target; the claimant's claim needs
-attestation from guildmates who were in the group, or officer confirmation).
-Automatic bounty detection is enabled only if the probe shows a usable kill
-event. Rewards are Marks; any gold promise is free text the addon ignores.
+### 8.8 RP quests
+Guild-made quests with a letter for a hand-in. This section replaces the
+five-type quest list (help-run, donation, craft, custom, bounty). Rewards are
+Marks from a stake or from the weekly pool, plus an optional gold IOU. The
+addon never sends the gold.
+
+A quest: title (at most 80 characters), flavor (at most 500), one to four
+objectives, a slot count, an optional expiry as server time, Marks per slot,
+and an optional gold IOU in copper plus a note. The gold number is display
+only. It never enters the Marks reducer.
+
+Objective kinds, closed: `kill` (creature id and a stored name), `collect`
+(item id), `turnin` (a Blizzard quest id), `custom` (text, no detector). A
+creature subject is the current target, dropped if the GUID is secret. An
+item subject uses the wishlist picker (§8.9). A turn-in subject is the quest
+just turned in, or a typed id.
+
+Stake. A member post locks `stake × slots` up front and cannot exceed the
+author's balance. Each accepted `rp.resolve` transfers that slot's stake to
+the completer. `rp.cancel` (author or officer) and `rp.expire` refund unfilled
+slots to the poster. `rp.expire` is authored once by the poster's client when
+server time passes expiry; a duplicate is a no-op. The refund is a record,
+not each client noticing the clock on its own.
+
+Pool. An officer post does not touch the officer's balance. `rp.pool` (guild
+master) sets `rpPoolWeekly`. The default is 0, which refuses every pool post.
+A post whose per-slot grant times the slot count exceeds the week's remaining
+pool is refused. An accepted resolve of a pool quest grants Marks. That is
+inflationary, which is why the cap exists and why the default is off. The
+week's grants are a sum over resolve records, so every client agrees.
+
+Lifecycle: posted, accepted (one live accept per character per quest),
+submitted, resolved — or cancelled. The quest's author resolves submissions
+on that quest. An officer may resolve or void any. Nobody resolves their own
+submission.
+
+Progress is counted on the completer's client and replicated only on
+`rp.submit`. A per-kill tick is not a record. Kill progress uses `PARTY_KILL`
+or `UNIT_DIED` only when the GUID is not secret and the creature id matches;
+otherwise that objective says so and waits for the giver. Collect progress
+tallies the completer's own `CHAT_MSG_LOOT` lines; the number on the slip is
+`C_Item.GetItemCount` at submit. The addon does not take the items. Turn-in
+progress is `QUEST_TURNED_IN`. Custom progress is an assertion the giver
+approves.
+
+Pay. Marks move when at least half of the guildmates named on the submit have
+a matching submit or an existing Tracker claim for the same objective. A solo
+submit, or a secret detector, waits in the giver's inbox. Gold never
+auto-clears. `rp.paid_gold` (giver) and `rp.got_gold` (completer) are visible
+self-reports. A mismatch stays open. Neither changes a balance.
+
+The completer's send screen is a letter: To is the giver, subject is the
+quest title, body is the progress plus an optional note, attachments are item
+links and counts. Send writes `rp.submit`. It does not open the mailbox and
+does not call `SendMail`. A read-only slip may be shown for the player to
+type into real mail. That mail is not read back and is not proof.
+
+Cap: 20 open quests per author. Kinds: `rp.post` (member if staking, officer
+if pool), `rp.cancel`, `rp.expire`, `rp.accept` (member, self only),
+`rp.submit` (member, self only), `rp.resolve` (quest author or officer, never
+the submitter), `rp.paid_gold`, `rp.got_gold`, `rp.pool` (guild master).
+Tab: open quests, the letter, the giver's inbox.
+
+Headless: a stake over balance is rejected; cancel refunds unfilled slots; a
+self-resolve is rejected; a pool post is refused at cap 0 and when it would
+exceed the remaining cap; a pool resolve does not change the officer's
+balance; gold records do not change any Marks balance; a kill tick does not
+author a record.
 
 ### 8.9 Wishlist
-A long-term character plan: per equipment slot, a target item and a note.
-Kind: `wish.set` (member, self only). Items are resolved through `C_Item` from
-links or ids. Tab: my plan; guild view of who wants what.
+A character's gear plan, and the guild's view of who wants the same item.
+Not a loot system: no roll, no bid, no assignment, and no Marks spent to
+reserve a drop.
+
+Many wishes per character, cap 40. The unique key is the item id, not the
+slot — three weapons is legal. Each wish carries an item id, an optional slot
+filled once `C_Item` resolves the item, a priority (`BIS`, `upgrade`, `alt`,
+`transmog`, `bank`), a short note, the author's class copied onto the record
+so the guild view does not wait on Roster, and a source tag when it came from
+the journal (instance id, encounter id). An id the client cannot resolve yet
+is stored and shown pending. Kinds: `wish.upsert` and `wish.clear` (member,
+self only, last-writer-wins per item id).
+
+The picker, in this order:
+
+- Search uses `EJ_SetSearch` and `EJ_GetSearchResult`. Browse is tier, then
+  instance, then encounter, then loot, via `EJ_SelectTier`,
+  `EJ_SelectInstance`, `EJ_SelectEncounter`, and
+  `C_EncounterJournal.GetLootInfoByIndex`. The default browse is the current
+  endgame tier; a toggle shows the rest. The list is this client's journal,
+  not an external item database.
+- Filters on the loaded set: slot, quality, armor subclass, once
+  `C_Item.GetItemInfoInstant` returns. A row stays "loading" until a name
+  arrives. A blank name is not success.
+- Shift-click of an item link accepts any item the client can parse.
+- An id field calls `C_Item.DoesItemExistByID` and
+  `C_Item.RequestLoadItemDataByID`. An id that does not exist is refused
+  with a reason.
+
+The guild view groups members by item. Filters: instance, slot, priority,
+name. A conflict chip shows when two or more characters want the same item
+at `BIS`. If `CHAT_MSG_LOOT` says the player received an item on their own
+list, that wish is marked looted. That is chat text, not the combat log.
+
+Tab: my list, and the guild conflicts. Headless: the cap holds; a second
+upsert of the same id replaces; clear removes one; a wish naming another
+character is rejected; two `BIS` wishes on one id are flagged; an unresolved
+id is kept pending; an empty journal still accepts a pasted id and says the
+journal returned nothing.
 
 ### 8.10 Plans
 Personal improvement plans that replace parse-chasing. Kinds: `plan.set`

@@ -100,15 +100,20 @@ Guildhall's next rooms are already designed and queued in
 [TASKS.md](TASKS.md) — each one is a chore guilds currently do in Discord or
 don't do at all:
 
+- **Wishlist** — search this client's dungeon and raid loot, or shift-click
+  any item, and the guild sees who wants the same piece. Not a loot roll.
+- **Participation rules** — officers set what play pays Marks, including a
+  quest with three guildmates or a majority of the party, on top of the
+  tracker that already ships.
+- **RP quests** — anyone posts a kill, a collect, or a turn-in by staking
+  Marks. The hand-in is a letter inside the addon. Gold, if promised, is an
+  IOU an officer mails themselves; the addon never sends it.
 - **Work orders** — "can someone craft me…?" as a tracked request with
   phases, instead of a message scrolling away.
 - **Roster & professions** — who is who, who can craft what, answered in game.
 - **Chronicle** — the guild's scrapbook: level-ups, first mounts, first
   epics, kept over the years a character (and a guild) actually lives.
-- **Quests & bounties** — officers and members post small jobs with Marks
-  rewards; completion is proven by the same automatic tracking.
-- **Wishlist & plans** — long-haul goals per character: the gear you're
-  chasing, the things you want to get better at — without parse-chasing.
+- **Plans** — long-haul goals per character, without parse-chasing.
 - **Availability** — who actually plays when, so scheduling stops being
   archaeology across time zones.
 - **PvP board and tabard vote** — weekly bragging rights from data the
