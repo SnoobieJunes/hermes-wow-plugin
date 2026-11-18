@@ -169,6 +169,7 @@ _CORE_EVENTS: tuple[str, ...] = (
     "ADDON_ACTION_FORBIDDEN",
     "ADDON_ACTION_BLOCKED",
     "CHAT_MSG_LOOT",
+    "QUEST_TURNED_IN",
 )
 
 _CORE_TEMPLATES: tuple[str, ...] = (

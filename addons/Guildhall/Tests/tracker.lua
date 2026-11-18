@@ -22,8 +22,16 @@ local function guild_party(ctx)
     return clients
 end
 
+-- [2026-11-17 T-063] §7 rows stay off until an officer enables them.
+local function enable(ctx, id)
+    local officer = ctx.world:client('Off', 1)
+    assert_true(officer:eval('return Guildhall.Rules.enable("' .. id .. '")'), 'enabled ' .. id)
+    ctx.world:advance(3)
+end
+
 test('boss_kill_claims_for_half_guild_group', function(ctx)
     local clients = guild_party(ctx)
+    enable(ctx, 'dungeon')
     for _, client in ipairs(clients) do
         client:fire('BOSS_KILL', 99, 'Boss')
     end
@@ -45,6 +53,7 @@ test('boss_kill_under_half_authors_nothing', function(ctx)
     end
     ctx.world:set_network({ loss_rate = 0, duplicate_rate = 0 })
     ctx.world:set_group({ 'Ann', 'Bob', 'Pug1', 'Pug2', 'Pug3' })
+    enable(ctx, 'dungeon')
     for _, client in ipairs({ ann, bob }) do
         client:set_instance({ in_instance = true, instance_type = 'party', name = 'Pit', instance_id = 42 })
         client:fire('BOSS_KILL', 99, 'Boss')
@@ -59,6 +68,7 @@ end)
 
 test('boss_kill_queues_while_restricted', function(ctx)
     local clients = guild_party(ctx)
+    enable(ctx, 'dungeon')
     for _, client in ipairs(clients) do
         client:set_restriction('Combat', true)
         client:fire('BOSS_KILL', 99, 'Boss')
@@ -81,6 +91,8 @@ end)
 
 test('battleground_and_hk_block_claim', function(ctx)
     local clients = guild_party(ctx)
+    enable(ctx, 'bg')
+    enable(ctx, 'hk')
     for _, client in ipairs(clients) do
         client:set_instance({ in_instance = true, instance_type = 'pvp', name = 'Gulch', instance_id = 7 })
         client:fire('PVP_MATCH_COMPLETE', 1, 600)
@@ -103,6 +115,7 @@ test('attendance_inside_window_claims', function(ctx)
     local starts = ann:eval('return Guildhall.Clock.now()')
     assert_true(ann:eval('return Guildhall.Calendar.create("Raid night", ' .. tostring(starts) .. ')'),
         'the officer created the event')
+    assert_true(ann:eval('return Guildhall.Rules.enable("attend")'), 'attendance rule enabled')
     ctx.world:advance(5)
     ctx.world:set_group({ 'Ann', 'Bob', 'Cid', 'Dee' })
     ctx.world:advance(5)

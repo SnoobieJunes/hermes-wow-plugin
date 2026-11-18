@@ -156,6 +156,22 @@ local function roster()
     return mates, total, guild_count
 end
 
+-- [2026-11-17 T-063] Rules evaluates the same snapshot. The function is the
+-- roster walk above, not a second group reader.
+function ns.Tracker.snapshot()
+    return roster()
+end
+
+-- [2026-11-17 T-063] §7 rows author nothing until an officer enables them.
+-- A missing Rules module keeps the T-022 behaviour so a partial load does
+-- not silently stop paying.
+local function allows(activity)
+    if type(ns.Rules) == "table" and type(ns.Rules.allows) == "function" then
+        return ns.Rules.allows(activity) == true
+    end
+    return true
+end
+
 -- [2026-11-11 T-022] The §7 condition, exactly: grouped (a solo player is
 -- not "a group at least half guildmates" in any sense the attestation rule
 -- can use) and at least half the counted group confirmed guildmates.
@@ -208,6 +224,9 @@ local function process_boss(encounter)
     end
     local tag, kind = instance_tag()
     local activity = kind == "raid" and "raid" or "dungeon"
+    if not allows(activity) then
+        return nil
+    end
     local key = activity .. ":" .. tag .. ":" .. encounter .. ":" .. day_key()
     return claim_once(key, ns.Tracker.amounts[activity], mates)
 end
@@ -218,6 +237,9 @@ end
 local function process_bg(match)
     local mates, total, guild_count = roster()
     if not guild_share_ok(total, guild_count) then
+        return nil
+    end
+    if not allows("bg") then
         return nil
     end
     local tag = instance_tag()
@@ -265,7 +287,7 @@ local function process_hk()
         ns.Tracker._hk_seen = ns.Tracker._hk_seen + ns.Tracker.hk_block
         ns.Tracker._hk_blocks = ns.Tracker._hk_blocks + 1
         local mates, total, guild_count = roster()
-        if guild_share_ok(total, guild_count) then
+        if guild_share_ok(total, guild_count) and allows("hk") then
             claimed = claim_once("hk:" .. today .. ":" .. ns.Tracker._hk_blocks, ns.Tracker.amounts.hk, mates) or claimed
         end
     end
@@ -288,7 +310,7 @@ function ns.Tracker.check_attendance()
         local row = rows[i]
         if at >= row.starts and at <= row.starts + ns.Tracker.attend_window then
             local mates, total, guild_count = roster()
-            if guild_share_ok(total, guild_count) then
+            if guild_share_ok(total, guild_count) and allows("attend") then
                 claimed = claim_once("attend:" .. row.id, ns.Tracker.amounts.attend, mates) or claimed
             end
         end

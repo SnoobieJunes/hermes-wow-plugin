@@ -101,9 +101,7 @@ Guildhall's next rooms are already designed and queued in
 don't do at all:
 
 - **Wishlist** — in the addon: search this client's dungeon and raid loot, or paste any item id, and the guild sees who wants the same piece. Not a loot roll. Not yet retested in the live client.
-- **Participation rules** — officers set what play pays Marks, including a
-  quest with three guildmates or a majority of the party, on top of the
-  tracker that already ships.
+- **Participation rules** — in the addon: officers turn on what play pays Marks, including a quest with three guildmates or a majority of the party. The old automatic boss and battleground payouts stay off until an officer enables them. Not yet retested in the live client.
 - **RP quests** — anyone posts a kill, a collect, or a turn-in by staking
   Marks. The hand-in is a letter inside the addon. Gold, if promised, is an
   IOU an officer mails themselves; the addon never sends it.

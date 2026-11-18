@@ -31,10 +31,19 @@ def _balance(client: Any) -> Any:
     return client.run_lua(f'return Guildhall.Marks.balance("{client.full_name}")')
 
 
+def _enable(world: World, *rule_ids: str) -> None:
+    officer = world.client("Off", rank=1)
+    officer.load_addon(ADDON)
+    for rule_id in rule_ids:
+        assert officer.run_lua(f'return Guildhall.Rules.enable("{rule_id}")') is True
+    world.advance(5)
+
+
 def test_boss_kill_half_guild_claims_and_attests() -> None:
     world = World(index=minimal_api_index(), rng_seed=22021)
     world.set_network(loss_rate=0, duplicate_rate=0)
     clients = _guild_group(world, ["Ann", "Bob", "Cid", "Dee"])
+    _enable(world, "dungeon")
     for client in clients:
         client.set_instance(in_instance=True, instance_type="party", name="Pit", instance_id=42)
         client.fire("BOSS_KILL", 99, "Boss")
@@ -55,6 +64,7 @@ def test_boss_kill_under_half_guild_authors_nothing() -> None:
     for client in (ann, bob):
         client.load_addon(ADDON)
     world.set_group(["Ann", "Bob", "Pug1", "Pug2", "Pug3"])
+    _enable(world, "dungeon")
     for client in (ann, bob):
         client.set_instance(in_instance=True, instance_type="party", name="Pit", instance_id=42)
         client.fire("BOSS_KILL", 99, "Boss")
@@ -69,6 +79,7 @@ def test_boss_kill_queues_under_restriction_and_authors_on_lift() -> None:
     world = World(index=minimal_api_index(), rng_seed=22023)
     world.set_network(loss_rate=0, duplicate_rate=0)
     clients = _guild_group(world, ["Ann", "Bob", "Cid", "Dee"])
+    _enable(world, "dungeon")
     for client in clients:
         client.set_instance(in_instance=True, instance_type="party", name="Pit", instance_id=42)
         client.set_restriction("Combat", True)
@@ -91,6 +102,7 @@ def test_battleground_and_hk_delta_claim() -> None:
     world = World(index=minimal_api_index(), rng_seed=22024)
     world.set_network(loss_rate=0, duplicate_rate=0)
     clients = _guild_group(world, ["Ann", "Bob", "Cid", "Dee"])
+    _enable(world, "bg", "hk")
     for client in clients:
         client.set_instance(in_instance=True, instance_type="pvp", name="Gulch", instance_id=7)
         client.fire("PVP_MATCH_COMPLETE", 1, 600)
@@ -116,6 +128,7 @@ def test_attendance_inside_event_window_claims() -> None:
         client.load_addon(ADDON)
     event_id = ann.run_lua(f'return Guildhall.Calendar.create("Raid night", {world.server_time})')
     assert isinstance(event_id, str) and event_id
+    assert ann.run_lua('return Guildhall.Rules.enable("attend")') is True
     world.advance(10)
     # Forming the group inside the window is the attendance detection.
     world.set_group(["Ann", "Bob", "Cid", "Dee"])

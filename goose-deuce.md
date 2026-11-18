@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-17 — §7 payouts stay off until an officer enables the row  [decision]
+- Task: T-063 (`docs/SPEC-GUILDHALL.md` §8.4, §7)
+- What: Tracker no longer authors a dungeon, raid, battleground, honourable-kill or attendance claim unless the matching rule is enabled. The seven default rules ship disabled. Existing tracker tests enable the row first. `QUEST_TURNED_IN` was added to the hermetic event list so the quest rule can register under `minimal_api_index()`. `PARTY_KILL` and `UNIT_DIED` were not added: the ForgeProbe test requires those two to stay absent from the minimal index so the probe records them as invalid.
+- Why: The approved spec says the §7 table is present and disabled until an officer opts in, so a guild is not paid before it says so. T-022 had those rows always on. T-063 is the cutover the T-061 entry named.
+- Where: `addons/Guildhall/Modules/Tracker.lua`, `addons/Guildhall/Modules/Rules.lua`, `addons/Guildhall/Tests/tracker.lua`, `tests/test_guildhall_tracker.py`, `src/wow_addon_forge/headless/runtime.py`.
+- Plan: SPEC-GUILDHALL §8.4 as amended in T-061 → implemented. `docs/PLAN.md` is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-17 — Wishlist needed journal names on the hermetic API index  [extra]
 - Task: T-062 (`docs/SPEC-GUILDHALL.md` §8.9)
 - What: The minimal headless API index gained `UnitClass`, the Encounter Journal search and browse names, `C_Item.DoesItemExistByID`, `C_Item.RequestLoadItemDataByID`, `C_Item.GetItemInfoInstant`, and the `CHAT_MSG_LOOT` event. T-062's written Touches did not name `runtime.py`; the closing task text includes it.

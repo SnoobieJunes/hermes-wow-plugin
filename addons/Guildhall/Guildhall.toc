@@ -28,6 +28,8 @@ UI/TabCalendar.lua
 Modules/Marks.lua
 UI/TabMarks.lua
 Modules/Tracker.lua
+Modules/Rules.lua
+UI/TabRules.lua
 Modules/Wishlist.lua
 UI/TabWishlist.lua
 Modules/Mirror.lua
