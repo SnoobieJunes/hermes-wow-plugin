@@ -100,8 +100,7 @@ Guildhall's next rooms are already designed and queued in
 [TASKS.md](TASKS.md) — each one is a chore guilds currently do in Discord or
 don't do at all:
 
-- **Wishlist** — search this client's dungeon and raid loot, or shift-click
-  any item, and the guild sees who wants the same piece. Not a loot roll.
+- **Wishlist** — in the addon: search this client's dungeon and raid loot, or paste any item id, and the guild sees who wants the same piece. Not a loot roll. Not yet retested in the live client.
 - **Participation rules** — officers set what play pays Marks, including a
   quest with three guildmates or a majority of the party, on top of the
   tracker that already ships.

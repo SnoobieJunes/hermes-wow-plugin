@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-17 — Wishlist needed journal names on the hermetic API index  [extra]
+- Task: T-062 (`docs/SPEC-GUILDHALL.md` §8.9)
+- What: The minimal headless API index gained `UnitClass`, the Encounter Journal search and browse names, `C_Item.DoesItemExistByID`, `C_Item.RequestLoadItemDataByID`, `C_Item.GetItemInfoInstant`, and the `CHAT_MSG_LOOT` event. T-062's written Touches did not name `runtime.py`; the closing task text includes it.
+- Why: `tests/test_secret_values.py` checks Guildhall against `minimal_api_index()`. A direct call to a name absent from that index is an unknown-API failure, so the wishlist could not call the journal without this addition. The names are the ones `wow_api` lookup confirmed for build 1.60.1.70888.
+- Where: `src/wow_addon_forge/headless/runtime.py` (`_CORE_FUNCTIONS`, `_CORE_EVENTS`).
+- Plan: T-062's Touches list did not include the headless index → corrected on the closed task in this commit. `docs/PLAN.md` is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-17 — Owner approved three-feature Guildhall plan; T-028 and T-029 dropped  [decision]
 - Task: T-061 (`docs/SPEC-GUILDHALL.md` §7, §8.4, §8.8, §8.9; `docs/PLAN.md` §5, §6)
 - What: The owner approved a three-feature plan (journal wishlist, officer participation rules, staked RP quests with a gold IOU). The spec was rewritten to that plan. T-028 and T-029, which described the old five-type quest list and the one-item-per-slot wishlist, were dropped unstarted. T-062, T-063 and T-064 were filed in `## Now` ahead of the still-open T-059 live Discord check. T-065 (kill-GUID probe) and T-066 (live journal check) were filed `Gated: owner`. No addon code changed. Shipped Tracker (T-022) still auto-claims the §7 rows with no enable step; the amended spec says those rows are present and disabled until an officer enables them, and T-063 is the task that brings the code to that rule.

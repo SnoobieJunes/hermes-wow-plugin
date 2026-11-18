@@ -136,6 +136,19 @@ _CORE_FUNCTIONS: tuple[str, ...] = (
     "GetInstanceInfo",
     "GetPVPLifetimeStats",
     "GetBuildInfo",
+    # [2026-11-17 T-062] Wishlist calls these. The hermetic Guildhall check uses
+    # this minimal index, so a name missing here is an unknown-API failure.
+    "UnitClass",
+    "EJ_SetSearch",
+    "EJ_GetNumSearchResults",
+    "EJ_GetSearchResult",
+    "EJ_SelectTier",
+    "EJ_SelectInstance",
+    "EJ_SelectEncounter",
+    "C_EncounterJournal.GetLootInfoByIndex",
+    "C_Item.DoesItemExistByID",
+    "C_Item.RequestLoadItemDataByID",
+    "C_Item.GetItemInfoInstant",
 )
 
 _CORE_EVENTS: tuple[str, ...] = (
@@ -155,6 +168,7 @@ _CORE_EVENTS: tuple[str, ...] = (
     "PLAYER_LEVEL_UP",
     "ADDON_ACTION_FORBIDDEN",
     "ADDON_ACTION_BLOCKED",
+    "CHAT_MSG_LOOT",
 )
 
 _CORE_TEMPLATES: tuple[str, ...] = (
