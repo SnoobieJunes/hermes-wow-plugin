@@ -97,17 +97,31 @@ bridge. Start from working parts; spend your creativity on the idea.
 ## Where it's going
 
 Guildhall's next rooms are already designed and queued in
-[TASKS.md](TASKS.md) — each one is a chore guilds currently do in Discord or
-don't do at all:
+[TASKS.md](TASKS.md). The owner-approved 2026-11-18 plan leads with the
+armory-data layer:
 
-- **Wishlist** — in the addon: search this client's dungeon and raid loot, or paste any item id, and the guild sees who wants the same piece. Not a loot roll. Not yet retested in the live client.
+- **Item Browser** — search the game's whole item catalog by name, filter by
+  slot, quality, armor type, level and profession/recipe, with real icons and
+  tooltips. Data comes from Blizzard's official Battle.net API, compiled into
+  a small pack that ships with the addon — players never run a generator or
+  need an API key.
+- **Armory View** — the official armory experience in game: paper-doll gear,
+  stats, professions and specs for you and your guildmates.
+- **Wishlist** — in the addon: search the item pack (or this client's dungeon
+  and raid loot as a fallback), or paste any item id, and the guild sees who
+  wants the same piece. Not a loot roll. Not yet retested in the live client.
 - **Participation rules** — in the addon: officers turn on what play pays Marks, including a quest with three guildmates or a majority of the party. The old automatic boss and battleground payouts stay off until an officer enables them. Not yet retested in the live client.
-- **RP quests** — anyone posts a kill, a collect, or a turn-in by staking
-  Marks. The hand-in is a letter inside the addon. Gold, if promised, is an
-  IOU an officer mails themselves; the addon never sends it.
+- **RP quests** — the Tyr's Hand model: post a quest in your own words, pick
+  objectives by zone and area (kill 20 of a mob, collect a drop, mail items
+  in), with automatic kill counting where the live client allows it and
+  guildmate attestation where it doesn't. Mail-in objectives credit themselves
+  when the giver opens their mailbox. Rewards: Marks, items fulfilled through
+  a read-only mail slip at the mailbox, or a gold IOU. The addon never sends
+  gold or items, and never reads the combat log.
 - **Work orders** — "can someone craft me…?" as a tracked request with
   phases, instead of a message scrolling away.
-- **Roster & professions** — who is who, who can craft what, answered in game.
+- **Roster & professions** — who is who, who can craft what, answered in game
+  with an armory-style profile card.
 - **Chronicle** — the guild's scrapbook: level-ups, first mounts, first
   epics, kept over the years a character (and a guild) actually lives.
 - **Plans** — long-haul goals per character, without parse-chasing.
@@ -116,10 +130,12 @@ don't do at all:
 - **PvP board and tabard vote** — weekly bragging rights from data the
   tracker already has, and picking the guild's look together.
 
-On the plugin side: the remaining Discord commands (`event`, `grant`,
-`approve`), sign-up summaries and Marks milestones in the outbox, the
-battleground win bonus, and making Guildhall's memory survive a solo
-`/reload` without waiting for a guildmate to re-sync it.
+On the plugin side: `wow_data` (the Battle.net data pipeline), the remaining
+Discord commands (`event`, `grant`, `approve`), sign-up summaries and Marks
+milestones in the outbox, the battleground win bonus, making Guildhall's
+memory survive a solo `/reload`, and a release pipeline that bakes the data
+pack into a standalone Guildhall zip — download, drop into `Interface/AddOns`,
+play, the same way Questie and Spoken ship.
 
 ## Honest status
 

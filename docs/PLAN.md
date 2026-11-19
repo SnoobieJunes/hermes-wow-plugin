@@ -1,6 +1,8 @@
 # PLAN.md — hermes-wow-plugin normative plan
 
 Dated 2026-11-11. Amended 2026-11-17 (T-061): §5 phase 6 order, §6 gold IOU.
+Amended 2026-11-18 (T-068): §3 API ground truth, §4 gamedata seam, §5 phase 6a,
+§6 distribution, §7 API risk.
 Every goose-deuce.md `Plan:` field measures against this file.
 The two product specs it points at are normative as well:
 `docs/SPEC-PLUGIN.md` (the Hermes plugin) and `docs/SPEC-GUILDHALL.md` (the guild
@@ -67,6 +69,15 @@ Verified 2026-11-11 against the `forever` branches of `Gethe/wow-ui-source`
   other players inside instances; GDKP is not allowed in Forever. Both are
   treated as true: sends queue while restricted, and no gold-bid loot system is
   built.
+- Reported by community documentation (2026-11-05/13), token-verification
+  pending here (T-069): Blizzard's Battle.net API serves Forever namespaces
+  `static-forever-{region}`, `dynamic-forever-{region}`,
+  `profile-forever-{region}` — item search (1000-result pages), item/media
+  documents, every profession recipe, creatures, quests, character profiles
+  and guild rosters, with a free client-credentials token. The official armory
+  page embeds the full profile JSON in public HTML (extracted live 2026-11-18);
+  its internal partner API host is not public. The Forever API is undocumented
+  by Blizzard and may change without notice.
 
 ## 4. Architecture
 
@@ -78,6 +89,7 @@ Hermes session ──► wow-addon-forge (Python, src/wow_addon_forge/)
                    ├─ headless   strict stub of the WoW runtime in a Lua 5.1 VM
                    ├─ install    copy/link into Interface/AddOns with backup
                    ├─ savedvars  SavedVariables ⇄ JSON, ForgeProbe results
+                   ├─ gamedata   Battle.net Forever API → static data packs
                    └─ bridge     outbox pull / inbox push (the Discord seam)
                          │ files only: AddOns/<name>/, WTF/**/SavedVariables/
                          ▼
@@ -97,7 +109,10 @@ Reusable addon code lives in the plugin as building blocks
 it is the blocks' first consumer, not their source.
 
 The plugin talks to the game only through files the game itself reads and
-writes. It never automates input and never reads game memory.
+writes. It never automates input and never reads game memory. The gamedata
+seam (T-070) reads Blizzard's public Battle.net API with the user's own free
+credential and writes compact Lua packs into the addon's `Data/` folder; the
+addon reads them lazily and never replicates them (SPEC-GUILDHALL §8.9, §11).
 
 ## 5. Phases
 
@@ -113,7 +128,8 @@ tools; the addon is the test that the plugin is real.
 | 3 Plugin: shippable | T-013, T-039, T-014 | Skill, `/wow`, `hermes wow`, settings, catalog-ready baseline. **From here every commit is pinnable.** |
 | 4 The gate | T-041 | The plugin, enabled in Hermes, builds a throwaway addon end to end through its own tools, from a fresh session |
 | 5 Guildhall through the plugin | T-042, T-043, T-020..T-023 | Scaffolded by `wow_new`; Board; events and sign-ups; Marks with automatic tracking; Discord mirror |
-| 6 Polish and breadth | T-024 (done), T-062..T-064, then T-025..T-027, T-030..T-034 | Desktop pane done. Next Guildhall work is the owner-ordered three: wishlist, participation rules, RP quests. T-028 and T-029 were dropped when that plan replaced §8.8 and §8.9. The other modules stay in spec order after those three. |
+| 6a Armory data | T-068..T-073 (T-069, T-065 owner-gated) | The owner-approved 2026-11-18 plan: spec amendment, live API verification, the `wow_data` pipeline, the addon data seam, the approved browser mockup, the item browser tab. Leads phase 6. |
+| 6 Polish and breadth | T-024 (done), T-062/T-063 (done), T-064 (re-scoped), then T-025..T-027, T-030..T-034, T-074..T-076 | Desktop pane, wishlist and participation rules done. T-064 is the Tyr's Hand RP-quest model, behind the data layer. T-026 is the armory-style roster. T-028 and T-029 were dropped when the 2026-11-17 plan replaced §8.8 and §8.9. The other modules stay in spec order. |
 | 7 Owner | T-035..T-038 | In-game probe and acceptance, push, catalog PR, demo, form |
 
 Rules that make the order real:
@@ -150,6 +166,13 @@ the Discord mirror are at risk.
 - No real-time Discord link. Latency is one `/reload` or logout.
 - No per-player companion app requirement. Guildmates sync in game; one machine
   running Hermes mirrors to Discord.
+- No user-run data generation. Static packs are maintainer-built and baked
+  into standalone addon releases (the Questie/Spoken model): one repo, two
+  artifacts — the catalog plugin for builders, the addon zip for players.
+  Discord is the coordination layer, never a database.
+- No vendoring of QuestieDB data (its licensing is unresolved
+  GPLv3/all-rights-reserved). Optional runtime reads of its in-game API only,
+  graceful when absent.
 - No bundling of Blizzard's source. The API index is built on the user's machine
   from their own client export or the public mirrors, and cached.
 - No paid tier, advertising or in-game donation prompts (Blizzard addon policy).
@@ -167,3 +190,4 @@ the Discord mirror are at risk.
 | Guildhall grows past what one night can test | Strict priority order; modules are independent reducers over one tested sync core |
 | Catalog validation breaks late | `hermes plugins validate .` is part of every commit's gate |
 | An officer-rank member forges records | Documented limit of the trust model; cooperative guilds are the target |
+| The undocumented Forever API changes or disappears | Packs key on region + namespace version + client build; the addon surfaces staleness; the public armory HTML is the profile fallback; T-069 re-verifies on demand |

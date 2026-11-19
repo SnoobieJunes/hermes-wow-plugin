@@ -1,6 +1,8 @@
 # SPEC-GUILDHALL.md — the Guildhall guild addon
 
 Dated 2026-11-11. Amended 2026-11-17 (T-061): §2.2, §2.5, §7, §8.4, §8.8, §8.9.
+Amended 2026-11-18 (T-068): §1, §2.8, §3, §8.6, §8.8, §8.9, §9, §11, §12 —
+the owner-approved armory-data plan.
 Normative. Governed by `docs/PLAN.md`.
 Working title `Guildhall`; slash commands `/guildhall` and `/gh`.
 
@@ -13,8 +15,9 @@ building blocks. Sections 4–6 describe the behaviour those blocks must have.
 
 One addon that gives a guild its own space inside the game: a board, events with
 sign-ups, an internal currency earned by playing together under officer-written
-rules, a gear wishlist, work orders, a roster, a shared history, guild-made
-quests, and a mirror to Discord.
+rules, a gear wishlist, an item browser over the game's catalog, work orders,
+an armory-style roster, a shared history, guild-made quests, and a mirror to
+Discord.
 It needs no server and no companion app for members. Guildmates who run it sync
 with each other over the guild addon channel.
 
@@ -40,6 +43,14 @@ These are constraints, not preferences. Code that breaks one is wrong.
 6. Free, readable, no advertising, no donation prompts.
 7. Events are registered only when `C_EventUtils.IsEventValid(name)` is true.
    A missing event disables the feature that needs it and says so in the UI.
+8. No grey-area automation (owner rule, 2026-11-18: "if it's a grey area we
+   don't use it"). Passive reads of the player's own state — inbox headers,
+   loot chat, unit-death events — may write records. Every effect that changes
+   game state (a mail send, a trade, a purchase) is the player's own hardware
+   action on Blizzard's UI; addon code prepares a display and never executes
+   the action. A call the client protects, the API index marks restricted, or
+   Blizzard policy forbids is not used: the feature falls back to a read-only
+   slip and says so.
 
 ## 3. Files
 
@@ -48,6 +59,9 @@ Guildhall.toc            Interface 16001; SavedVariables: GuildhallDB;
                          SavedVariablesPerCharacter: GuildhallCharDB;
                          X-Forge-Bridge: 1
 Inbox.lua                data written by the bridge; ships empty
+Data/*.lua               generated packs (Items, Recipes, Creatures, Quests)
+                         from wow_data; TOC-listed; replacement updates so
+                         /reload suffices; never hand-edited, never synced
 Core/Namespace.lua       addon table, module registry, version
 Core/Dispatch.lua        one frame, event fan-out, internal message bus
 Core/Clock.lua           server-time seam
@@ -272,8 +286,22 @@ Completing an order produces the crafter's Marks claim.
 A self-published profile per character: level, class, professions and skill,
 equipped item links, last seen, alt link. Kind: `roster.profile` (member, self
 only, last-writer-wins, size-capped). Recipes known are published as a compact
-id list when the profession window is opened: `roster.recipes`. Tab: searchable
-roster, profile card, "who can craft X".
+id list when the profession window is opened: `roster.recipes`.
+
+The profile card is armory-style (T-026, amended 2026-11-18): a paper doll
+with one item button per slot (icon and quality border from the item pack,
+tooltip via `C_TooltipInfo.GetItemByID`), base stats, professions with skill
+bars, and specializations — the official armory layout inside the client.
+Live profiles come from the record log; the item pack supplies names and
+icons the client has not loaded.
+
+An optional bridge-pushed snapshot fills offline guildmates: the plugin parses
+the public armory page's embedded profile JSON and pushes `roster.snapshot`
+through the inbox. A snapshot names its subject, carries the armory's
+last-updated timestamp, is applied only on an officer's load, and is
+display-only: it never overrides a live `roster.profile` and never feeds a
+privileged effect (§6). Tab: searchable roster, armory-style profile card,
+"who can craft X".
 
 ### 8.7 Chronicle
 A timeline of milestones: level-ups, first mount, first epic, profession
@@ -284,19 +312,27 @@ Tab: personal and guild timelines.
 ### 8.8 RP quests
 Guild-made quests with a letter for a hand-in. This section replaces the
 five-type quest list (help-run, donation, craft, custom, bounty). Rewards are
-Marks from a stake or from the weekly pool, plus an optional gold IOU. The
-addon never sends the gold.
+Marks from a stake or from the weekly pool, an optional item reward, and an
+optional gold IOU. The addon never sends the gold or the items.
 
 A quest: title (at most 80 characters), flavor (at most 500), one to four
 objectives, a slot count, an optional expiry as server time, Marks per slot,
-and an optional gold IOU in copper plus a note. The gold number is display
-only. It never enters the Marks reducer.
+an optional item reward (item id and count per slot), and an optional gold
+IOU in copper plus a note. The gold number is display only. It never enters
+the Marks reducer.
 
 Objective kinds, closed: `kill` (creature id and a stored name), `collect`
-(item id), `turnin` (a Blizzard quest id), `custom` (text, no detector). A
-creature subject is the current target, dropped if the GUID is secret. An
-item subject uses the wishlist picker (§8.9). A turn-in subject is the quest
-just turned in, or a typed id.
+(item id), `mailin` (item id, count, and the giver as recipient), `turnin`
+(a Blizzard quest id), `custom` (text, no detector).
+
+The picker (T-064, amended 2026-11-18): objectives are chosen through the item
+browser (§8.9) and the pack's creature and quest indexes, not typed ids. A
+kill objective picks its creature by zone and area — the pack's creature
+index, with zone and spawn data from the optional QuestieDB runtime read
+(T-075) when present. A collect or mailin objective picks its item by name
+with the browser's filters. A turnin objective picks its quest by name from
+the pack's quest index. Typed ids remain accepted and are validated the same
+way. A creature subject is the current target, dropped if the GUID is secret.
 
 Stake. A member post locks `stake × slots` up front and cannot exceed the
 author's balance. Each accepted `rp.resolve` transfers that slot's stake to
@@ -319,36 +355,67 @@ submission.
 
 Progress is counted on the completer's client and replicated only on
 `rp.submit`. A per-kill tick is not a record. Kill progress uses `PARTY_KILL`
-or `UNIT_DIED` only when the GUID is not secret and the creature id matches;
-otherwise that objective says so and waits for the giver. Collect progress
+or `UNIT_DIED` only when the GUID is not secret and the creature id matches:
+where T-065's live result shows the GUID readable, a matching death increments
+progress with no user input; a secret GUID leaves the objective on attestation
+and says so. The combat log is never registered (§2.2). Collect progress
 tallies the completer's own `CHAT_MSG_LOOT` lines; the number on the slip is
 `C_Item.GetItemCount` at submit. The addon does not take the items. Turn-in
 progress is `QUEST_TURNED_IN`. Custom progress is an assertion the giver
 approves.
 
+Mail-in progress is credited on the giver's client from passive inbox reads:
+while the giver's mailbox is open, `GetInboxHeaderInfo` and `GetInboxItem`
+(index: present, unrestricted) match sender, item and count against open
+`mailin` objectives and write one `rp.credit` per matched mail, deduped by
+the mail's index and timestamp. Reading is passive: nothing is taken from the
+mailbox and no send is executed (§2.8). If the live client refuses these
+reads, the objective falls back to attestation and says so. The completer
+still mails the items through Blizzard's own mail UI.
+
 Pay. Marks move when at least half of the guildmates named on the submit have
 a matching submit or an existing Tracker claim for the same objective. A solo
-submit, or a secret detector, waits in the giver's inbox. Gold never
-auto-clears. `rp.paid_gold` (giver) and `rp.got_gold` (completer) are visible
-self-reports. A mismatch stays open. Neither changes a balance.
+submit, or a secret detector, waits in the giver's inbox. A `mailin` objective
+is the exception: the giver's own `rp.credit` is its witness — the items are
+physically in the giver's mailbox — so the half-group rule does not apply to
+it. Gold never auto-clears. `rp.paid_gold` (giver) and `rp.got_gold`
+(completer) are visible self-reports. A mismatch stays open. Neither changes
+a balance.
+
+Item rewards. An item reward is a ledger promise, not a send: the giver
+fulfills it by real mail. At the mailbox the addon shows a read-only mail
+slip — recipient, item, count, one row per unresolved slot — and the player
+sends. `rp.paid_item` (giver) and `rp.got_item` (completer) are visible
+self-reports; neither changes a Marks balance. A click-fill assistant (one
+player click prepares one mail through the mail-frame APIs; the player presses
+Blizzard's Send) ships only after T-074's live probe and policy ruling say it
+is clean; until then the slip is the only send path, and addon code never
+calls `SendMail` (§2.5).
 
 The completer's send screen is a letter: To is the giver, subject is the
 quest title, body is the progress plus an optional note, attachments are item
 links and counts. Send writes `rp.submit`. It does not open the mailbox and
 does not call `SendMail`. A read-only slip may be shown for the player to
-type into real mail. That mail is not read back and is not proof.
+type into real mail. For collect and custom objectives that mail is not read
+back and is not proof; a `mailin` objective is the exception — the giver's
+passive inbox read is its witness.
 
 Cap: 20 open quests per author. Kinds: `rp.post` (member if staking, officer
 if pool), `rp.cancel`, `rp.expire`, `rp.accept` (member, self only),
 `rp.submit` (member, self only), `rp.resolve` (quest author or officer, never
-the submitter), `rp.paid_gold`, `rp.got_gold`, `rp.pool` (guild master).
-Tab: open quests, the letter, the giver's inbox.
+the submitter), `rp.credit` (quest author only, names the completer),
+`rp.paid_gold`, `rp.got_gold`, `rp.paid_item`, `rp.got_item`, `rp.pool`
+(guild master). Tab: open quests, the objective pickers, the letter, the
+giver's inbox, and the mail slip at the mailbox.
 
 Headless: a stake over balance is rejected; cancel refunds unfilled slots; a
 self-resolve is rejected; a pool post is refused at cap 0 and when it would
 exceed the remaining cap; a pool resolve does not change the officer's
-balance; gold records do not change any Marks balance; a kill tick does not
-author a record.
+balance; gold records do not change any Marks balance; item-reward records do
+not change any Marks balance; a kill tick does not author a record; a readable
+matching death increments a kill objective and a secret one does not; a fake
+inbox read credits a mailin objective once and a duplicate mail credits
+nothing; no code path calls SendMail.
 
 ### 8.9 Wishlist
 A character's gear plan, and the guild's view of who wants the same item.
@@ -364,17 +431,25 @@ the journal (instance id, encounter id). An id the client cannot resolve yet
 is stored and shown pending. Kinds: `wish.upsert` and `wish.clear` (member,
 self only, last-writer-wins per item id).
 
-The picker, in this order:
+The picker, in this order (amended 2026-11-18, T-068):
 
-- Search uses `EJ_SetSearch` and `EJ_GetSearchResult`. Browse is tier, then
-  instance, then encounter, then loot, via `EJ_SelectTier`,
-  `EJ_SelectInstance`, `EJ_SelectEncounter`, and
+- The installed item pack is the source. `ItemData.search` runs over the
+  pack's name index (§3, T-071); the Browser tab (§9) shows icon rows with
+  quality borders and `C_TooltipInfo.GetItemByID` tooltips. Filters: slot,
+  quality, armor subclass, required-level range, item-level range,
+  profession/recipe; source filters (zone, drops-from, vendor, quest reward)
+  come from the optional QuestieDB runtime read (T-075) and hide when it is
+  absent. The pack is a dictionary, not guild state: it never enters Sync.
+- The Encounter Journal is the fallback when no pack is installed, and stays
+  available as a source toggle: search uses `EJ_SetSearch` and
+  `EJ_GetSearchResult`; browse is tier, instance, encounter, loot via
+  `EJ_SelectTier`, `EJ_SelectInstance`, `EJ_SelectEncounter`, and
   `C_EncounterJournal.GetLootInfoByIndex`. The default browse is the current
-  endgame tier; a toggle shows the rest. The list is this client's journal,
-  not an external item database.
-- Filters on the loaded set: slot, quality, armor subclass, once
-  `C_Item.GetItemInfoInstant` returns. A row stays "loading" until a name
-  arrives. A blank name is not success.
+  endgame tier; a toggle shows the rest. An empty journal is a recorded
+  result (T-066), not a silent pass; the tab says the journal returned
+  nothing, and the pack or a pasted id still works.
+- A row stays "loading" until `C_Item.GetItemInfoInstant` returns a name. A
+  blank name is not success.
 - Shift-click of an item link accepts any item the client can parse.
 - An id field calls `C_Item.DoesItemExistByID` and
   `C_Item.RequestLoadItemDataByID`. An id that does not exist is refused
@@ -389,7 +464,8 @@ Tab: my list, and the guild conflicts. Headless: the cap holds; a second
 upsert of the same id replaces; clear removes one; a wish naming another
 character is rejected; two `BIS` wishes on one id are flagged; an unresolved
 id is kept pending; an empty journal still accepts a pasted id and says the
-journal returned nothing.
+journal returned nothing; a pack search returns matches without OnUpdate; a
+missing pack falls back to the journal and says so.
 
 ### 8.10 Plans
 Personal improvement plans that replace parse-chasing. Kinds: `plan.set`
@@ -418,7 +494,11 @@ addon compartment button. A left tab rail; each tab's frames are built the first
 time it is shown. Lists use the client's scroll box. All colours, fonts and
 textures come from `UI/Theme.lua`; a theme is one table. The theme is
 Classic, built on the stock frame templates (the owner's choice, 2026-11-11).
-A status line shows guildmates in sync, queued sends, and bridge state.
+A status line shows guildmates in sync, queued sends, bridge state, and the
+item pack's version — with a staleness note when the pack's client build
+differs from the running client (T-071). The Browser tab (T-073) is the item
+search surface: a search box, a filter row, and paged icon rows; the Roster
+profile card is armory-style (§8.6).
 
 ## 10. Bridge
 
@@ -439,6 +519,9 @@ Guildhall follows the bridge contract in SPEC-PLUGIN §7.
   only at load and after compaction.
 - Frames are created lazily and reused.
 - SavedVariables are bounded by retention and checkpoints.
+- Pack indexes load in bounded chunks on first browser use, never at login;
+  search and filters run over cached arrays, never per-frame. Pack bytes never
+  enter Sync or SavedVariables.
 
 ## 12. Tests
 
@@ -450,5 +533,7 @@ Guildhall follows the bridge contract in SPEC-PLUGIN §7.
 - Trust: forged and out-of-role records never reach the ledger or settings.
 - Marks: attestation thresholds, caps, refunds, checkpoint equivalence.
 - Every module: its kinds, its reducer, its tab model, loaded headless.
+- ItemData: chunked load, version stamp, staleness line, missing-pack fallback;
+  no pack byte enters Sync. Browser: search and filters without OnUpdate.
 - The whole addon: `wow_check` verdict `pass`.
 - In game: `docs/INGAME-CHECKLIST.md`.

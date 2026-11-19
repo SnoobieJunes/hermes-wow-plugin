@@ -1,6 +1,7 @@
 # SPEC-PLUGIN.md — `wow-addon-forge`
 
-Dated 2026-11-11. Normative. Governed by `docs/PLAN.md`.
+Dated 2026-11-11. Amended 2026-11-18 (T-068): §3, §11, §13 — `wow_data` and
+the Battle.net credential seam. Normative. Governed by `docs/PLAN.md`.
 
 ## 1. Promise
 
@@ -44,6 +45,7 @@ is silent about a cap, a truncation or a fallback.
 | `wow_errors` | `flavor?`, `account?`, `addon?` | Reads ForgeProbe's saved data: captured Lua errors and the capability probe | nothing |
 | `wow_savedvars` | `addon`, `flavor?`, `account?`, `character?`, `path?` | Reads an addon's SavedVariables as JSON, optionally one dotted path | nothing |
 | `wow_bridge` | `action` = `pull` \| `push` \| `status`; `addon`, `records?`, `format?` | Outbox pull and inbox push for addons that follow the bridge contract (§7) | the pull cursor, `Inbox.lua` |
+| `wow_data` | `action` = `sync` \| `build` \| `install` \| `status`; `region?`, `addon?`, `dry_run?` | Builds the static game-data pack (items, recipes, creatures, quests) from Blizzard's Battle.net Forever API (§13). `sync` fetches into the plugin data dir keyed by region + namespace version + client build; `build` writes the compact Lua pack; `install` places it through the install seam. Stdlib HTTP only — no new dependency. Reads `BATTLENET_CLIENT_ID`/`BATTLENET_CLIENT_SECRET` from the environment at call time; never logs or persists them. (T-070) | the pack cache; the addon's `Data/` folder on install |
 
 Write rules, enforced in code and tested with hostile paths:
 
@@ -52,6 +54,9 @@ Write rules, enforced in code and tested with hostile paths:
 - `wow_bridge push` writes only `Inbox.lua` inside an installed addon whose TOC
   declares `## X-Forge-Bridge: 1`.
 - Backups go to the plugin's own data directory, never into the game folder.
+- `wow_data install` writes only `Data/*.lua` inside an installed addon, as
+  replacement files the TOC already lists; a new pack file that needs a client
+  restart says so.
 - A failed `wow_check` blocks `wow_install` unless `force` is passed, and the
   result says so.
 
@@ -234,8 +239,14 @@ thread.
 
 `config_schema`: `wow_root` (default: auto-detect —
 `/Applications/World of Warcraft`, `C:\Program Files (x86)\World of Warcraft`),
-`flavor` (default `_forever_`), `api_source` (`auto` | `export` | `mirror`).
-No secrets. No environment variables required.
+`flavor` (default `_forever_`), `api_source` (`auto` | `export` | `mirror`),
+`battlenet_client_id` (default empty), `battlenet_region` (`us` | `eu` | `kr` |
+`tw`, default `us`).
+
+No secrets in config. `wow_data` reads `BATTLENET_CLIENT_ID` and
+`BATTLENET_CLIENT_SECRET` from the environment (the user's `~/.hermes/.env`)
+at call time; the secret is never written to config, cache, pack, or log.
+Every other tool needs no environment variables.
 
 ## 12. Dependencies
 
@@ -247,10 +258,16 @@ the checks real. Without it every tool that needs the VM returns an explicit
 ## 13. Disclosure (catalog rule 13)
 
 - Network: GitHub raw downloads of the API documentation mirrors, only on
-  `wow_api sync`.
+  `wow_api sync`; Blizzard's Battle.net Game Data/Profile API (OAuth
+  client-credentials), only on `wow_data sync`/`build`. The token is held in
+  memory for the call and never persisted.
 - Reads outside the plugin: the WoW install (`Interface/AddOns`, `WTF/**`
   SavedVariables, `.build.info`).
 - Writes outside the plugin: `Interface/AddOns/<name>` on install, `Inbox.lua`
-  on bridge push. Each is an explicit tool call the user can see.
-- No shell commands, no background processes, no stored credentials, no
-  telemetry, no self-update.
+  on bridge push, `Data/*.lua` on `wow_data install`. Each is an explicit tool
+  call the user can see.
+- Credentials: the plugin stores none itself. `wow_data` reads
+  `BATTLENET_CLIENT_ID`/`BATTLENET_CLIENT_SECRET` from the environment (the
+  user's `~/.hermes/.env`) at call time and never logs, caches, or commits
+  them. No other tool reads credentials.
+- No shell commands, no background processes, no telemetry, no self-update.
