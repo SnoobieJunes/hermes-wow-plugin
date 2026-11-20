@@ -35,15 +35,28 @@ def _write_install(root: Path) -> None:
         target.write_text(text, encoding="utf-8")
 
 
-def test_config_schema_declares_the_three_settings() -> None:
+def test_config_schema_declares_the_five_settings() -> None:
+    # [2026-11-19 T-070] Evolved from three settings to five: SPEC-PLUGIN §11 as
+    # amended by T-068 adds battlenet_client_id and battlenet_region for wow_data.
+    # The secret is deliberately NOT a setting: it lives only in the environment.
     manifest = yaml.safe_load(
         (Path(__file__).resolve().parents[1] / "plugin.yaml").read_text(encoding="utf-8")
     )
     schema = manifest["config_schema"]
-    assert set(schema) == {"wow_root", "flavor", "api_source"}
+    assert set(schema) == {
+        "wow_root",
+        "flavor",
+        "api_source",
+        "battlenet_client_id",
+        "battlenet_region",
+    }
     assert schema["flavor"]["default"] == "_forever_"
     assert schema["api_source"]["default"] == "auto"
     assert schema["api_source"]["enum"] == ["auto", "export", "mirror"]
+    assert schema["battlenet_client_id"]["default"] == ""
+    assert "BATTLENET_CLIENT_SECRET" in schema["battlenet_client_id"]["description"]
+    assert schema["battlenet_region"]["default"] == "us"
+    assert schema["battlenet_region"]["enum"] == ["us", "eu", "kr", "tw"]
 
 
 def test_wow_root_is_the_only_place_searched(tmp_path: Path) -> None:

@@ -84,6 +84,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="pull: discord prints one line per record and nothing when there is none",
     )
+    # [2026-11-19 T-070] The data verb is the scriptable twin of wow_data; a long sync
+    # belongs in a shell (or a cron job), not a chat tool call.
+    data_parser = subparsers.add_parser("data", help="sync/build/install the Battle.net data pack")
+    data_parser.add_argument("action", choices=("sync", "build", "install", "status"))
+    data_parser.add_argument("--region", choices=("us", "eu", "kr", "tw"), default=None)
+    data_parser.add_argument(
+        "--addon", default=None, help="install: addon name (default Guildhall)"
+    )
+    data_parser.add_argument(
+        "--dry-run", action="store_true", help="install: report, write nothing"
+    )
+    data_parser.add_argument("--force", action="store_true", help="sync: re-fetch cached kinds")
     # [2026-11-11 T-013] status and check are the scriptable twins of /wow.
     add_status_and_check(subparsers)
     return parser
@@ -153,6 +165,19 @@ def main(argv: Sequence[str] | None = None, *, tools: ForgeTools | None = None) 
             return 0
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0 if result["ok"] else 1
+    if args.verb == "data":
+        data_call: dict[str, object] = {"action": args.action}
+        if args.region is not None:
+            data_call["region"] = args.region
+        if args.addon is not None:
+            data_call["addon"] = args.addon
+        if args.dry_run:
+            data_call["dry_run"] = True
+        if args.force:
+            data_call["force"] = True
+        result = (tools if tools is not None else ForgeTools()).data_result(data_call)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0 if result.get("ok") else 1
     if args.verb in ("status", "check"):
         active = tools if tools is not None else ForgeTools()
         if args.verb == "status":

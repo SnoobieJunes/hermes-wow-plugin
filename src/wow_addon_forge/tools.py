@@ -6,13 +6,17 @@ Invariants owned by this file:
 - ``register_tools`` registers exactly the names in ``wow_addon_forge.PROVIDES_TOOLS``, which
   plugin.yaml ``provides_tools`` must match 1:1.
 - ``wow_env`` writes nothing. ``wow_api`` writes only the API index cache, and only on ``sync``;
-  a mirror sync is the plugin's only network call, an export sync reads local files only.
-  ``wow_check``, ``wow_test``, ``wow_errors`` and
+  an export sync reads local files only. ``wow_check``, ``wow_test``, ``wow_errors`` and
   ``wow_savedvars`` write nothing. ``wow_install`` writes only the destination addon folder and
   a backup under the plugin data directory. ``wow_bridge`` writes the pull cursor under the
   plugin data directory and, on push, only ``Inbox.lua`` inside a bridge-enabled addon.
   ``wow_new`` writes only the addon folder named by ``dest``, and only when that folder
   is missing or empty.
+- [2026-11-19 T-070] The network paths are ``wow_api sync`` (documentation mirrors) and
+  ``wow_data sync`` (Battle.net Game Data, OAuth client-credentials from the environment).
+  ``wow_data build`` and ``status`` are offline; ``install`` writes only ``Data/*.lua``
+  inside an already-installed addon plus a backup under the plugin data directory.
+  The secret is never logged or persisted.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import json
 import os
 import time
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from wow_addon_forge import TOOLSET
@@ -47,6 +52,18 @@ from wow_addon_forge.bridge import (
 )
 from wow_addon_forge.check import check_addon, run_addon_tests
 from wow_addon_forge.env import DEFAULT_ROOTS, FileSystem, RealFileSystem, detect_installs
+from wow_addon_forge.gamedata import (
+    REGIONS,
+    BattleNetClient,
+    GameDataError,
+    HttpTransport,
+    RealPackWriter,
+    build_packs,
+    default_gamedata_dir,
+    install_pack,
+    latest_cache,
+    sync_gamedata,
+)
 from wow_addon_forge.install import (
     InstallError,
     RealInstallWriter,
@@ -459,6 +476,54 @@ def to_json(payload: Mapping[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
+# [2026-11-19 T-070] wow_data: the Battle.net Forever data pipeline. sync is the only
+# network action and can run many minutes (partition walk + residual id crawl); the CLI
+# twin (`python -m wow_addon_forge data sync`) is the scriptable path for long runs.
+WOW_DATA_SCHEMA: dict[str, Any] = {
+    "name": "wow_data",
+    "description": (
+        "Sync Blizzard's Battle.net Forever game data (items, recipes, creatures, quests) "
+        "into a local pack keyed by region, namespace version and client build; build the "
+        "Lua packs offline; install them into an installed addon's Data folder; or show "
+        "cache status. sync reads BATTLENET_CLIENT_ID/BATTLENET_CLIENT_SECRET from the "
+        "environment and can take many minutes. dry_run writes nothing."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "action": {
+                "type": "string",
+                "enum": ["sync", "build", "install", "status"],
+                "description": "sync fetches (network); build/install/status are offline.",
+            },
+            "region": {
+                "type": "string",
+                "enum": ["us", "eu", "kr", "tw"],
+                "description": "Battle.net region (default: the battlenet_region setting, us).",
+            },
+            "addon": {
+                "type": "string",
+                "description": "install: the installed addon folder name (default Guildhall).",
+            },
+            "force": {
+                "type": "boolean",
+                "description": "sync: re-fetch kinds already cached. Default false (resume).",
+            },
+            "dry_run": {
+                "type": "boolean",
+                "description": "install: report without writing. Default false.",
+            },
+            "root": {
+                "type": "string",
+                "description": "Optional WoW install folder. When set, install only there.",
+            },
+        },
+        "required": ["action"],
+        "additionalProperties": False,
+    },
+}
+
+
 def error_result(code: str, message: str, hint: str) -> dict[str, Any]:
     """Build the standard failure result every handler returns instead of raising.
 
@@ -516,6 +581,11 @@ class ForgeTools:
         configured_root: str | None = None,
         configured_flavor: str | None = None,
         configured_source: str | None = None,
+        configured_battlenet_id: str | None = None,
+        configured_region: str | None = None,
+        gamedata_transport: HttpTransport | None = None,
+        gamedata_dir: str | os.PathLike[str] | None = None,
+        gamedata_pace_interval: float = 0.035,
     ) -> None:
         self._fs = fs if fs is not None else RealFileSystem()
         self._default_roots = default_roots
@@ -528,6 +598,17 @@ class ForgeTools:
         self._configured_root = root_text or None
         self._configured_flavor = configured_flavor
         self._configured_source = configured_source
+        # [2026-11-19 T-070] The non-secret client id may come from the plugin setting;
+        # the secret only ever comes from the environment inside BattleNetClient.
+        id_text = (
+            configured_battlenet_id.strip() if isinstance(configured_battlenet_id, str) else ""
+        )
+        self._configured_battlenet_id = id_text or None
+        region_text = configured_region.strip() if isinstance(configured_region, str) else ""
+        self._configured_region = region_text or None
+        self._gamedata_transport = gamedata_transport
+        self._gamedata_dir = gamedata_dir
+        self._gamedata_pace_interval = gamedata_pace_interval
 
     def _roots(self) -> list[str] | None:
         """Return the install roots a call should search when it names no root.
@@ -1292,6 +1373,162 @@ class ForgeTools:
         """Handle a ``wow_install`` tool call and return its result as JSON text."""
         return to_json(self.install_result(args))
 
+    def _gamedata_root(self) -> Path:
+        """The gamedata cache root: injected in tests, the profile cache in production."""
+        if self._gamedata_dir is not None:
+            return Path(self._gamedata_dir)
+        return default_gamedata_dir()
+
+    def _client_build(self) -> str:
+        """The live Forever client build string, or 'unknown' when no install is found."""
+        env = self.env_result({})
+        for install in env.get("installs") or []:
+            for flavor in install.get("flavors") or []:
+                if flavor.get("flavor") == "_forever_" and flavor.get("version"):
+                    return str(flavor["version"])
+        return "unknown"
+
+    def data_result(self, args: object = None) -> dict[str, Any]:
+        """Return the ``wow_data`` result as plain data (T-070).
+
+        Why this exists: the item browser needs a local pack built from Blizzard's
+        official Forever API; this handler is the one place sync/build/install/status
+        meet their seams, so the CLI and the Hermes tool agree.
+
+        Args:
+            args: ``action`` (sync|build|install|status), optional ``region``, ``addon``,
+                ``dry_run`` and ``root``.
+
+        Returns:
+            ``{"ok": True, ...}`` — sync: counts, pack bytes, namespace/build stamps and
+            the enumeration/crawl reports; build: written pack sizes; install: per-file
+            reload/restart actions and backup; status: the latest cache summary. Or the
+            standard error result.
+
+        Failure modes:
+            Never raises. ``missing-credentials`` names the two environment variables
+            without echoing values; ``no-cache`` means sync has not run for the region.
+        """
+        if not isinstance(args, Mapping):
+            return error_result(
+                "bad-argument",
+                f"wow_data arguments must be an object, got {type(args).__name__}",
+                'Pass {"action": "sync"|"build"|"install"|"status"}.',
+            )
+        action = args.get("action")
+        if action not in ("sync", "build", "install", "status"):
+            return error_result(
+                "bad-argument",
+                f"wow_data action must be sync, build, install or status, got {action!r}",
+                'Pass {"action": "sync"} to fetch, then build/install.',
+            )
+        region = args.get("region") or self._configured_region or "us"
+        if not isinstance(region, str) or region not in REGIONS:
+            return error_result(
+                "bad-argument",
+                f"region must be one of {REGIONS}, got {region!r}",
+                "Pass region us, eu, kr or tw.",
+            )
+        out_root = self._gamedata_root()
+        if action == "status":
+            cache = latest_cache(out_root, region)
+            if cache is None:
+                return {
+                    "ok": True,
+                    "region": region,
+                    "cache_dir": None,
+                    "note": "No gamedata cache for this region; run wow_data sync.",
+                }
+            meta = json.loads((cache / "meta.json").read_text(encoding="utf-8"))
+            counts: dict[str, int] = {}
+            for kind in ("items", "recipes", "creatures", "quests"):
+                data_path = cache / f"{kind}.json"
+                if data_path.is_file():
+                    counts[kind] = len(json.loads(data_path.read_text(encoding="utf-8")))
+            return {"ok": True, "region": region, "cache_dir": str(cache), "counts": counts, **meta}
+        if action == "sync":
+            client = BattleNetClient(
+                region,
+                transport=self._gamedata_transport,
+                client_id=self._configured_battlenet_id,
+                pace_interval=self._gamedata_pace_interval,
+            )
+            try:
+                summary = sync_gamedata(
+                    client, out_root, self._client_build(), force=args.get("force") is True
+                )
+            except GameDataError as exc:
+                return error_result(exc.code, exc.message, exc.hint)
+            except OSError as exc:
+                return error_result(
+                    "sync-failed",
+                    f"The gamedata cache could not be written: {exc}",
+                    "Check that the plugin cache directory is writable.",
+                )
+            return summary
+        cache = latest_cache(out_root, region)
+        if cache is None:
+            return error_result(
+                "no-cache",
+                f"No gamedata cache for region {region}.",
+                "Run wow_data sync first (it needs BATTLENET_CLIENT_ID/SECRET in the env).",
+            )
+        if action == "build":
+            try:
+                built = build_packs(cache)
+            except (OSError, FileNotFoundError) as exc:
+                return error_result(
+                    "build-failed",
+                    f"The Lua packs could not be written: {exc}",
+                    "Check that the plugin cache directory is writable.",
+                )
+            return {"ok": True, **built}
+        # install
+        addon = args.get("addon", "Guildhall")
+        if not isinstance(addon, str) or not addon.strip():
+            return error_result(
+                "bad-argument",
+                "addon must be a non-empty installed addon folder name",
+                "Pass addon Guildhall (the default).",
+            )
+        dry_run = self._install_flag(args, "dry_run")
+        if isinstance(dry_run, dict):
+            return dry_run
+        pack_dir = cache / "pack"
+        try:
+            folder = flavor_folder(None)
+            chosen = self._call_roots(args, fallback_default=True)
+            if isinstance(chosen, dict):
+                return chosen
+            roots = chosen or list(DEFAULT_ROOTS)
+            addons_dir = locate_addons_dir(self._fs, roots, folder)
+            data_dir = self._data_dir if self._data_dir is not None else default_data_dir()
+            installed = install_pack(
+                self._fs,
+                RealPackWriter(),
+                pack_dir=str(pack_dir),
+                addons_dir=addons_dir,
+                addon=addon.strip(),
+                data_dir=os.fspath(data_dir),
+                clock=self._clock,
+                dry_run=dry_run,
+            )
+        except GameDataError as exc:
+            return error_result(exc.code, exc.message, exc.hint)
+        except InstallError as exc:
+            return error_result(exc.code, exc.message, exc.hint)
+        except OSError as exc:
+            return error_result(
+                "install-failed",
+                f"The pack could not be written: {exc}",
+                "Check that the AddOns folder and the plugin data directory are writable.",
+            )
+        return {"ok": True, "flavor": folder, **installed}
+
+    def handle_data(self, args: object = None, **_kwargs: Any) -> str:
+        """Handle a ``wow_data`` tool call and return its result as JSON text."""
+        return to_json(self.data_result(args))
+
     def _cursor_directory(self) -> str:
         if self._cursor_dir is not None:
             return os.fspath(self._cursor_dir)
@@ -1600,6 +1837,13 @@ def register_tools(ctx: Any, *, tools: ForgeTools | None = None) -> list[str]:
             active.handle_new,
             "Scaffold an addon from the tested building blocks.",
             "🆕",
+        ),
+        (
+            "wow_data",
+            WOW_DATA_SCHEMA,
+            active.handle_data,
+            "Sync Blizzard's Forever game data into a local pack and install it into an addon.",
+            "🗃️",
         ),
     )
     registered: list[str] = []

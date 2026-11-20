@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — T-070 hardening and CLI placement  [decision]
+- Task: T-070
+- What: (1) The data CLI verb landed in __main__.py (the module CLI that owns env/api/bridge), not cli.py (which owns /wow status|check); T-070's Touches corrected at close. (2) After two failed live attempts, sync gained thread-shared pacing (~28 req/s), 5-attempt Retry-After backoff (capped 30 s), per-kind resumable cache persistence, and phase-error tolerance — the means to the Accept's successful-live-run requirement, proven by the completed run and a 0.6 s live resume pass.
+- Why: An IncompleteRead crash (run 1) and a late 429 at quest/area/363 (run 2) showed the unhardened client could not finish a ~36k-request catalog walk; the resumable design means a failure costs one phase, not the run.
+- Where: src/wow_addon_forge/gamedata/{client,sync,packs}.py, src/wow_addon_forge/__main__.py, src/wow_addon_forge/tools.py, tests/test_gamedata.py; TASKS.md T-070.
+- Plan: T-070's Accept demanded a successful live run quoted in the close → delivered (16,312 items, 2,397 recipes, 100 creatures, 5,285 quests; 1.92 MB). Touches named cli.py → corrected to __main__.py. docs/PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-19 — Instance kill-GUID run deferred by the owner; T-065 stays open  [deferred]
 - Task: T-065 (checklist G20); the owed item is T-065 itself (still live, Gated: owner)
 - What: The killwatch probe shipped, installed, and recorded the open-world verdict (G19 PASS: Desolace kill, PARTY_KILL and UNIT_DIED both readable, creature id extractable, build 70959). The owner did not run an instance ("we will have to test that later"), so G20 stays NOT RUN and T-065 remains open until the instance line carries a dated result. The probe code and tests commit now; the close waits for the evidence.
@@ -170,6 +178,7 @@ tag, choose the owing one.
 - Where: docs/gate/forever-api-verify.md; TASKS.md T-069 (Accept amended, closed), T-070 (Accept gains the residual clause), T-075 (Why amended), T-077 (filed).
 - Plan: T-069's Accept said "a total item count" → delivered as the measured exact count of the enumerable catalog plus proven bounds, with the remainder named on T-070. docs/PLAN.md is not falsified (it never promised pagination); nothing to fold.
 - Commit(s): this commit
+- [Correction, 2026-11-19: paid by T-070 — the bounded id crawl (1–25000) resolved all 11 residual slices: final catalog 16,312 items (13,501 walk + 2,811 crawl), inside the predicted bounds; the 1.92 MB pack is verified in the Lua 5.1 VM (syntax + declared==actual rows on all four packs).]
 
 ## 2026-11-18 — Owner approved the armory-data plan; the board rephased around it  [decision]
 - Task: T-068..T-076 seed; docs/PLAN.md §5 phase 6, §6; SPEC-GUILDHALL §8.6, §8.8, §8.9, §9; SPEC-PLUGIN §3, §11, §13

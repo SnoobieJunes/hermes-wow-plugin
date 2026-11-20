@@ -27,6 +27,7 @@ PROVIDES_TOOLS: tuple[str, ...] = (
     "wow_install",
     "wow_bridge",
     "wow_new",
+    "wow_data",
 )
 
 __all__ = ["PLUGIN_ID", "PROVIDES_TOOLS", "TOOLSET", "__version__", "register_plugin"]
@@ -68,9 +69,15 @@ def register_plugin(ctx: Any) -> dict[str, Any]:
     wow_root = setting("wow_root", "").strip()
     flavor = setting("flavor", "_forever_").strip() or "_forever_"
     api_source = setting("api_source", "auto").strip() or "auto"
+    # [2026-11-19 T-070] Only the non-secret id and region are settings; the secret is
+    # read from the environment inside BattleNetClient at call time (SPEC-PLUGIN §11).
+    battlenet_id = setting("battlenet_client_id", "").strip()
+    battlenet_region = setting("battlenet_region", "us").strip() or "us"
     tools = ForgeTools(
         configured_root=wow_root or None,
         configured_flavor=flavor,
         configured_source=api_source,
+        configured_battlenet_id=battlenet_id or None,
+        configured_region=battlenet_region,
     )
     return {"plugin": PLUGIN_ID, "version": __version__, "tools": register_tools(ctx, tools=tools)}

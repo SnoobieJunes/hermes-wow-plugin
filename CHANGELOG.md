@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-19 — T-070 — `wow_data` shipped: the plugin syncs Blizzard's official Forever catalog into a 1.92 MB local pack — 16,312 items (both Thunderfury versions included), 2,397 recipes with reagents, 5,285 quests by zone, and creature data — resumable and rate-limit-safe; the item browser's data foundation is ready
 2026-11-19 — T-065 — ForgeProbe gains `/forge killwatch`: it records whether kill GUIDs arrive readable or secret, open world vs instance. First live verdict: open-world kills are readable (Desolace, both PARTY_KILL and UNIT_DIED) — the Tyr's Hand kill auto-count can run natively outside instances; the instance verdict awaits a dungeon run
 2026-11-19 — T-050 — Guildhall now remembers: wishes, board posts, events and Marks balances survive `/reload` and logout (the replicated log persists in GuildhallDB, bounded by checkpoint compaction; corrupt saves load safely instead of wiping)
 2026-11-19 — T-036 — Live acceptance on build 70959: the window and all five tabs PASS, no combat errors PASS, fresh probe recorded; journal search times out (the item pack is the fix), the id path resolves Thunderfury, and a wishlist record was lost on /reload — log persistence (T-050) pulled to the front of the queue; sync and Discord lines await a second user and a webhook (no user-visible change)

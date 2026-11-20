@@ -86,6 +86,7 @@ status, check, install, and bridge pull without naming a single tool.
 | `wow_savedvars` | Reads back what an addon saved in game, as readable data |
 | `wow_errors` | Reads the errors ForgeProbe caught in the live game |
 | `wow_bridge` | The Discord seam: pull announcements out, push commands in |
+| `wow_data` | Syncs Blizzard's official Forever item/recipe/creature/quest data into a local pack and installs it into an addon |
 | Guildhall | The guild addon described above — the plugin's own acceptance test |
 | ForgeProbe | A tiny companion addon that probes the live client and catches Lua errors |
 
@@ -130,7 +131,7 @@ armory-data layer:
 - **PvP board and tabard vote** — weekly bragging rights from data the
   tracker already has, and picking the guild's look together.
 
-On the plugin side: `wow_data` (the Battle.net data pipeline), the remaining
+On the plugin side: the remaining
 Discord commands (`event`, `grant`, `approve`), sign-up summaries and Marks
 milestones in the outbox, the battleground win bonus, making Guildhall's
 memory survive a solo `/reload`, and a release pipeline that bakes the data
@@ -181,6 +182,9 @@ uv run python -m wow_addon_forge env                               # JSON: insta
 uv run python -m wow_addon_forge api sync --flavor forever         # build the API index for your client
 uv run python -m wow_addon_forge api status                        # JSON: cached build, age, entry counts
 uv run python -m wow_addon_forge api lookup C_Item.GetItemInfo     # JSON: signature, restriction/secret flags
+uv run python -m wow_addon_forge data status                       # JSON: the local game-data pack cache
+uv run python -m wow_addon_forge data sync                         # fetch Blizzard's Forever data (needs BATTLENET_CLIENT_ID/SECRET in ~/.hermes/.env; runs many minutes)
+uv run python -m wow_addon_forge data install --addon Guildhall    # place the pack's Data/*.lua into the installed addon
 uv run pytest -x -q                                                # fast tests
 uv run pytest --cov=src/wow_addon_forge --cov-fail-under=85 && uv run ruff check . \
   && uv run ruff format --check . && uv run mypy src && hermes plugins validate .   # the full gate
@@ -209,10 +213,11 @@ checked in the embedded Lua 5.1 VM, never the system `lua`.
 
 This is the catalog disclosure from `docs/SPEC-PLUGIN.md` §13, as the shipping tools behave.
 
-- Network: GitHub raw downloads of the API documentation mirrors, only on `wow_api sync`.
+- Network: GitHub raw downloads of the API documentation mirrors, only on `wow_api sync`; Blizzard's Battle.net Game Data API (OAuth client-credentials), only on `wow_data sync`. The token is held in memory for the call and never persisted.
 - Reads outside the plugin: the WoW install (`Interface/AddOns`, `WTF/**` SavedVariables, `.build.info`). Account folder names are counted and never printed.
-- Writes outside the plugin: `Interface/AddOns/<name>` on `wow_install`, and `Inbox.lua` on `wow_bridge push`. Each is an explicit tool call. Backups, bridge cursors, and the API index cache stay under the active Hermes profile (`<hermes_home>/cache/wow-addon-forge/`, default `~/.hermes/cache/wow-addon-forge/`).
-- No shell commands, no background processes, no stored credentials, no telemetry, no self-update.
+- Writes outside the plugin: `Interface/AddOns/<name>` on `wow_install`, `Inbox.lua` on `wow_bridge push`, and `Data/*.lua` on `wow_data install`. Each is an explicit tool call. Backups, bridge cursors, the API index cache, and the gamedata cache stay under the active Hermes profile (`<hermes_home>/cache/wow-addon-forge/`, default `~/.hermes/cache/wow-addon-forge/`).
+- Credentials: the plugin stores none itself. `wow_data` reads `BATTLENET_CLIENT_ID`/`BATTLENET_CLIENT_SECRET` from the environment (your `~/.hermes/.env`) at call time and never logs, caches, or commits them. No other tool reads credentials.
+- No shell commands, no background processes, no telemetry, no self-update.
 - Never: input automation, game memory, or a gold-bid loot system.
 
 ## License

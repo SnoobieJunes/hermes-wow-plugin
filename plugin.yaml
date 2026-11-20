@@ -30,6 +30,7 @@ provides_tools:
   - wow_install
   - wow_bridge
   - wow_new
+  - wow_data
 provides_hooks: []
 config_schema:
   wow_root:
@@ -48,4 +49,17 @@ config_schema:
       - auto
       - export
       - mirror
+  battlenet_client_id:
+    type: str
+    default: ""
+    description: "Non-secret Battle.net API client id for wow_data. The secret lives only in BATTLENET_CLIENT_SECRET in the environment (~/.hermes/.env), never in config."
+  battlenet_region:
+    type: str
+    default: us
+    description: "Battle.net region for wow_data."
+    enum:
+      - us
+      - eu
+      - kr
+      - tw
 
