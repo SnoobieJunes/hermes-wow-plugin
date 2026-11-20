@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — Live acceptance recorded; board pinned, T-050 pulled forward  [decision]
+- Task: T-036 / T-050 / T-066 (docs/PLAN.md §5)
+- What: Owner live session on 70959: window + all tabs PASS (line 7), no combat errors PASS (line 15), fresh probe recorded (token probe:1795148502:1). Journal search "Shaper" timed out (section F line 16), the id path resolved Thunderfury (line 17), and the 20:21 reload wiped the in-memory wish (line 18) — live proof of the T-050 gap. Owner pinned board work and said focus on the wishlist: T-050 moves to the front of Now (claimed), T-036 moves to Blocked with the owed lines named (8: board deprioritized + T-050; 9–10: second user via T-076; 11–12: webhook via T-059). T-066 stays open for one shift-click test.
+- Why: Owner instructions in session ("put a pin on the message board… focus on the wishlist tab"); the reload wipe is measured (GuildhallDB.applied empty at 20:21 after the wish was visible at 20:16), not inferred.
+- Where: docs/INGAME-CHECKLIST.md (lines 7, 8, 9–12, 15; new section F), TASKS.md, CHANGELOG.md, goose-deuce.md.
+- Plan: docs/PLAN.md §5 phase 6 order → T-050 (phase 6 breadth) now leads at the owner's direction; the journal-timeout finding confirms the pack-first picker (the T-068 amendment) rather than falsifying it. PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-19 — Owner live session preempts T-070; parked in stash T-070  [decision]
 - Task: T-070 / T-036 (docs/PLAN.md §5 order)
 - What: The owner returned in-game and offered the live acceptance run. T-070's implementation is complete and hermetically green, but its live-sync attestation failed twice (an IncompleteRead crash, fixed; then a 429 abort at quest/area/363). The rate-limit hardening is agent work; the live acceptance is owner work. Parked T-070 (park note + board commit + pathspec stash "T-070") and claimed T-036 for the live session; T-066's journal check rides the same session.

@@ -27,23 +27,23 @@ Format of a result: `Result: PASS | FAIL | NOT RUN — <date> <build> — <what 
    Lua error (`wow_errors` shows none for it).
    Result: PASS — 2026-11-11 1.60.1.70888 — listed, not out of date; wow_errors shows no Guildhall Lua errors (the only entries are ForgeProbe's own ADDON_ACTION_FORBIDDEN records)
 7. `/gh` opens the window; every tab opens without an error.
-   Result: FAIL — 2026-11-11 1.60.1.70888 — /gh opened the window (status line "sync 0 queue 0 bridge idle" rendered) but no tab buttons existed and no tab was shown, so Board/Calendar/Marks were unreachable; fixed in T-053 (tab rail + containers), live retest pending
+   Result: PASS — 2026-11-19 1.60.1.70959 — /gh opens the window with the left tab rail; all five tabs render (owner screenshots: Wishlist controls, Rules "What pays Marks"); the id path resolves Thunderfury (19019); the flushed error ring holds no Guildhall errors. T-053/T-067 fixes confirmed live
 8. A board post survives `/reload`.
-   Result: NOT RUN
+   Result: NOT RUN — 2026-11-19 — owner pinned board work; a post cannot survive /reload until T-050 persists the log (proven live: a wishlist record was lost on the 20:21 reload)
 
 ## C. Sync (required for the demo)
 
 9. A second guildmate with Guildhall sees a board post within 10 seconds.
-   Result: NOT RUN
+   Result: NOT RUN — 2026-11-19 — needs a second guildmate running Guildhall; the release zip (T-076) is the distribution path
 10. A guildmate who logs in afterwards receives it.
-    Result: NOT RUN
+    Result: NOT RUN — 2026-11-19 — same prerequisite as line 9
 
 ## D. Discord bridge (required for the demo)
 
 11. A board post made in game appears in the Discord channel after `/reload`.
-    Result: NOT RUN
+    Result: NOT RUN — 2026-11-19 — needs the guild Discord webhook ($GUILDHALL_DISCORD_WEBHOOK, owner-held); T-059 owns the round trip
 12. A post pushed from Discord appears on the board after `/reload`.
-    Result: NOT RUN
+    Result: NOT RUN — 2026-11-19 — same prerequisite as line 11
 
 ## E. Tracker (optional; needs play time)
 
@@ -53,4 +53,14 @@ Format of a result: `Result: PASS | FAIL | NOT RUN — <date> <build> — <what 
 14. A battleground produces a claim.
     Result: NOT RUN
 15. Nothing is sent and no error is raised during combat or inside an instance.
-    Result: NOT RUN
+    Result: PASS — 2026-11-19 1.60.1.70959 — after a kill session, /forge probe and /reload, the ring holds only the two pre-existing 2026-11-11 entries: no Guildhall errors, no ADDON_ACTION_FORBIDDEN on 70959; status "sync 0 queue 0 bridge idle"; fresh probe token probe:1795148502:1 (build 70959, all 11 events valid, CLEU registered=false as designed)
+
+## F. Wishlist and journal (T-066, T-062 retest; added 2026-11-19)
+
+16. Journal search returns loot for Blackmaw Hold, Shaper's Terrace, or the
+    2026-12-09 raids.
+    Result: FAIL — 2026-11-19 1.60.1.70959 — journal search "Shaper" timed out (EJ_IsSearchFinished never true within the 3 s poll; owner screenshot). Blackmaw and the raid names were not tried this session. The search path does not complete on this build, so the item pack (T-070/T-073) is the search source and the journal stays a labeled fallback.
+17. The id path and shift-click accept items outside the journal.
+    Result: PASS (id path) — 2026-11-19 1.60.1.70959 — pasted id 19019 resolved to "Thunderfury, Blessed Blade of the Windseeker" and displayed as an upgrade wish (owner screenshot). Shift-click: NOT RUN this session — one live test still owed.
+18. Wishes survive `/reload`.
+    Result: FAIL — 2026-11-19 1.60.1.70959 — the Thunderfury wish visible at 20:16 was gone after the 20:21 /reload (GuildhallDB.applied empty). The replicated log is not persisted across a solo reload: T-050, pulled to the front of the queue by the owner.

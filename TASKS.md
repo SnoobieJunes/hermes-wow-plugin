@@ -3,6 +3,11 @@
      acceptance criteria are not pickable — sharpen them first. -->
 
 ## Now
+- [~] T-050 — Persist the replicated record log across reload — DOING Hermes 2026-11-19
+      Why: A solo `/reload` currently empties every fold until guild sync re-converges (goose-deuce.md 2026-11-11 "The replicated record log does not survive a solo reload"). Proven live 2026-11-19: the owner's Thunderfury wish vanished on the 20:21 reload. Pulled to the front by the owner ("focus on the wishlist tab").
+      Accept: Headless: a client's board rows, events and balances are identical immediately before and after a solo `client.reload()` with no peer traffic; the persisted form is bounded by the checkpoint/compaction rules. `wow_check` verdict `pass`. Full gate green.
+      Touches: `src/wow_addon_forge/blocks/sync/`, `src/wow_addon_forge/blocks/log/`, `addons/Guildhall/Core/`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`, `goose-deuce.md`   Depends: T-017   Gated: none
+      Note: resequenced from Later to the front of Now on 2026-11-19 (owner live session). Touches gains the Guildhall Core copies: the blocks are templates, and the instantiated addon must carry the same fix (T-043 refresh pattern).
 - [ ] T-065 — Probe whether kill GUIDs are readable
       Why: `PARTY_KILL` and `UNIT_DIED` are secret when unit identity is restricted. Kill rules and kill objectives must stay off until the live client says the GUID is readable (SPEC-GUILDHALL §2.2, §8.4). Moved from Later to Now on 2026-11-18: it gates the owner's auto-kill-count wish in the expanded §8.8.
       Accept: `docs/INGAME-CHECKLIST.md` gains lines outside section A (the five-result guard covers file lines 10–23 and stays untouched) recording whether `PARTY_KILL` and `UNIT_DIED` GUIDs arrive non-secret in the open world and inside an instance, each a dated PASS or FAIL with the build token. If either is secret, the line says kill auto-count stays off. The probe does not register `COMBAT_LOG_EVENT_UNFILTERED`.
@@ -29,11 +34,6 @@
       Accept: Built through the plugin's tools. Headless: a member `rp.post` locks `stake × slots` and is rejected when that exceeds balance; `rp.cancel` refunds unfilled slots; `rp.resolve` transfers one slot's stake and is rejected when the resolver is the submitter; an officer pool post is refused when `rpPoolWeekly` is 0 and when it would exceed the remaining cap, and an accepted pool resolve grants Marks without changing the officer's balance; `rp.submit` carries the counts and a per-kill tick authors no record; `rp.paid_gold` and `rp.got_gold` are visible and change no Marks balance; a solo submit waits for the giver, and a submit naming guildmates pays only once half of them have a matching submit or Tracker claim. Plus, per the amended §8.8: a kill objective picks its creature through the data seam's zone/creature picker; when T-065 has shown the GUID readable, a matching UNIT_DIED/PARTY_KILL increments progress with no user input, and a secret GUID leaves the objective on attestation; a mail-in objective credits from a passive inbox read (sender + item + count) while the giver's mailbox is open; an item reward is a ledger promise fulfilled by the read-only mail slip, and no code path calls SendMail or moves gold. `wow_check` verdict `pass`. Full gate green.
       Touches: `addons/Guildhall/Modules/Quests.lua`, `addons/Guildhall/UI/TabQuests.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-062, T-063, T-068, T-071   Gated: none
       Note: resequenced behind the data layer on 2026-11-18 (owner armory-data plan) and re-scoped from the letter-only design to the Tyr's Hand model; the stake/pool/attestation core is unchanged.
-- [~] T-036 — In-game acceptance of Guildhall — DOING Hermes 2026-11-19
-      Why: Headless passes are not in-game passes (LOOP.md rule 9).
-      Accept: INGAME-CHECKLIST lines 6–12 carry results from the live client; every FAIL has a task.
-      Touches: `docs/INGAME-CHECKLIST.md`, `TASKS.md`, `CHANGELOG.md`   Depends: T-035, T-023   Gated: owner
-      Note: owner live session 2026-11-19 — resequenced ahead of the parked T-070 at the owner's offer to playtest (goose-deuce 2026-11-19). Lines 9–10 need a second guildmate running Guildhall; lines 11–12 need the Discord webhook. T-066's journal check rides this session.
 - [ ] T-059 — Discord bridge relay: game ⇄ Discord, end to end
       Why: The bridge contract (SPEC-PLUGIN §7) moves records through files only; the demo's closing beat needs a real Discord channel so the round trip is visible (SPEC-GUILDHALL §10).
       Accept: `scripts/discord_bridge.py poll|once` POSTs each new outbox record to a Discord incoming webhook, and `send` pushes a Discord-sourced post into `Inbox.lua` for the addon to apply on `/reload`; the webhook URL is read from `$GUILDHALL_DISCORD_WEBHOOK` (or `--webhook`) and is never committed. Live: a board post appears in the channel, and a `send` appears on the board after `/reload`. A unit test covers the webhook POST and the record shape against a mocked HTTP layer. Full gate green.
@@ -45,6 +45,7 @@
       Why: The wishlist browser is only as good as this client's journal. An empty Forever journal is a recorded result, not a silent pass (SPEC-GUILDHALL §8.9).
       Accept: After T-062 is installed, `docs/INGAME-CHECKLIST.md` records whether journal search or browse returns Blackmaw Hold, Shaper's Terrace, or the 2026-12-09 raids on the live 1.60.1 client. An empty journal is a dated result, and the line says shift-click still works. Section A's five-result guard stays untouched.
       Touches: `docs/INGAME-CHECKLIST.md`, `TASKS.md`, `CHANGELOG.md`   Depends: T-062   Gated: owner
+      Note: 2026-11-19 live session recorded section F line 16 (search "Shaper" timed out on 70959) and line 17 (id path PASS). Owed: one shift-click live test to complete the line-17 clause.
 - [ ] T-074 — Live probe of mail-send APIs and the click-fill ruling
       Why: The owner's mail-assistant wish meets the no-grey-area rule; only the live client says whether SendMail/ClickSendMailItemButton execute from addon code, and policy says whether one-click fill is lawful.
       Accept: `docs/INGAME-CHECKLIST.md` gains lines outside section A recording, at a mailbox, whether `SendMail` and `ClickSendMailItemButton` execute from addon code without ADDON_ACTION_FORBIDDEN (dated PASS/FAIL with the build token), and the written policy ruling. If PASS and clean: an implementation task is filed for one-click fill (one user action per effect, no auto-send). If FAIL or grey: the line says the mail slip stays the only send path. Section A's five-result guard stays untouched.
@@ -73,10 +74,6 @@
       Why: SPEC-GUILDHALL §10 also promises `event`, `grant` and `approve` inbox commands and sign-up summaries, order requests and Marks milestones in the outbox; T-023 shipped the board round trip and refuses the rest as unsupported (goose-deuce.md 2026-11-11 "Mirror widened Board with an origin tag; remaining §10 surface deferred").
       Accept: Headless: a pushed `event` command creates the event on an officer load and refuses on a member load; `grant` and `approve` follow the Marks officer rules; a sign-up writes a summary line and an approved claim crossing a 50-Mark milestone writes a milestone line. `wow_check` verdict `pass`. Full gate green.
       Touches: `addons/Guildhall/Modules/Mirror.lua`, `addons/Guildhall/Tests/`, `tests/`, `README.md`, `CHANGELOG.md`, `TASKS.md`   Depends: T-023   Gated: none
-- [ ] T-050 — Persist the replicated record log across reload
-      Why: A solo `/reload` currently empties every fold until guild sync re-converges (goose-deuce.md 2026-11-11 "The replicated record log does not survive a solo reload").
-      Accept: Headless: a client's board rows, events and balances are identical immediately before and after a solo `client.reload()` with no peer traffic; the persisted form is bounded by the checkpoint/compaction rules. `wow_check` verdict `pass`. Full gate green.
-      Touches: `src/wow_addon_forge/blocks/sync/`, `src/wow_addon_forge/blocks/log/`, `tests/`, `CHANGELOG.md`, `TASKS.md`, `goose-deuce.md`   Depends: T-017   Gated: none
 - [ ] T-048 — Tracker: battleground win bonus and dungeon-completed row
       Why: SPEC-GUILDHALL §7 pays +2 for a battleground win and 15 for a completed dungeon; T-022 could not detect either honestly (goose-deuce.md 2026-11-11 "Tracker ships without the BG win bonus and the dungeon-completed row").
       Accept: After T-035's probe results name a usable faction read and completion signal: headless, a won battleground claims 7 and a lost one 5; a completed dungeon claims 15 once per run. If T-063 has landed, those rows must be enabled first — the amended spec leaves §7 rows disabled until an officer enables them. `wow_check` verdict `pass`. Full gate green.
@@ -120,6 +117,7 @@
       Touches: `docs/PLAN.md`, `TASKS.md`, `goose-deuce.md`, `AGENTS.md`, `CHANGELOG.md`   Depends: T-000   Gated: owner
 
 ## Blocked
+- [!] T-036 — In-game acceptance of Guildhall — BLOCKED 2026-11-19: solo lines 6, 7, 15 PASS on 70959 and section F recorded (journal search times out; id path works; reload wipes the log). Owed: line 8 (board pinned by owner; T-050 persistence first), lines 9–10 (a second Guildhall user — the T-076 release zip), lines 11–12 (the Discord webhook — T-059). Decision needed: none — unblocks as T-050/T-076/T-059 land and the owner runs the rest.
 
 ## Dropped
 - [-] T-028 — Guildhall Quests and Bounties — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
