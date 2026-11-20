@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-19 — T-050 — Guildhall now remembers: wishes, board posts, events and Marks balances survive `/reload` and logout (the replicated log persists in GuildhallDB, bounded by checkpoint compaction; corrupt saves load safely instead of wiping)
 2026-11-19 — T-036 — Live acceptance on build 70959: the window and all five tabs PASS, no combat errors PASS, fresh probe recorded; journal search times out (the item pack is the fix), the id path resolves Thunderfury, and a wishlist record was lost on /reload — log persistence (T-050) pulled to the front of the queue; sync and Discord lines await a second user and a webhook (no user-visible change)
 2026-11-18 — T-069 — Verified Blizzard's Forever API live with the owner's free key: items, recipes with reagents, quest zones, the 84-member guild roster and Friar Baggins' gear all answer; search pagination is broken in this build, so the pack pipeline enumerates by filter partitioning (13,501 items measured, 1.67 MB pack; 11 quest/junk slices owed to T-070) (no user-visible change)
 2026-11-18 — T-068 — The specs now describe the armory-data plan: an item browser over Blizzard's official Forever data, an armory-style roster, RP quests with zone pickers, mail-in objectives and item rewards, and standalone release packaging (no user-visible change)

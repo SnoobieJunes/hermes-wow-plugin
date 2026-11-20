@@ -96,13 +96,14 @@ def test_pushed_post_applies_once_for_officer(tmp_path: Path) -> None:
     )
     assert rows == "1|Hello from Discord|discord"
     assert ann.run_lua("return Guildhall.Mirror.seen_count()") == 1
-    # A second reload must not apply the same inbox item twice. The record
-    # log itself is in-memory and re-converges over guild sync, so the
-    # once-only evidence across a solo reload is the persisted seen set.
+    # [2026-11-19 T-050] The log now persists across a solo reload, so the
+    # post survives the second reload exactly once: the seen set still blocks
+    # re-ingest, and the persisted log keeps the row. (This test used to pin
+    # the in-memory-only gap that T-050 closed.)
     ann.reload()
     assert ann.run_lua("return Guildhall.Mirror.seen_count()") == 1
     assert ann.run_lua("return Guildhall.Mirror.ingest()") == 0
-    assert ann.run_lua("return #Guildhall.Board.rows()") == 0
+    assert ann.run_lua("return #Guildhall.Board.rows()") == 1
     assert ann.errors == []
     shutil.rmtree(wow)
 

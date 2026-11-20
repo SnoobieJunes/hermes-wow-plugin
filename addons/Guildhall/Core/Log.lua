@@ -14,6 +14,35 @@ function ns.Log.new()
     return { by = {}, count = 0 }
 end
 
+-- [2026-11-19 T-050] Rebuild a log from its persisted SavedVariables form.
+-- Why: a solo /reload used to start from an empty log and wipe every fold
+-- until guild sync re-converged (proven live 2026-11-19: a wishlist record
+-- vanished on reload). Malformed entries are skipped, never raised — a
+-- corrupt save must not block the addon from loading.
+function ns.Log.restore(saved)
+    local log = ns.Log.new()
+    if type(saved) ~= "table" or type(saved.by) ~= "table" then
+        return log
+    end
+    for author, seqs in pairs(saved.by) do
+        if type(author) == "string" and type(seqs) == "table" then
+            for seq, record in pairs(seqs) do
+                if
+                    type(record) == "table"
+                    and record.a == author
+                    and record.s == seq
+                    and type(record.t) == "number"
+                    and type(record.k) == "string"
+                    and type(record.p) == "table"
+                then
+                    ns.Log.apply(log, record)
+                end
+            end
+        end
+    end
+    return log
+end
+
 function ns.Log.apply(log, record)
     if type(record) ~= "table" or type(record.a) ~= "string" or type(record.s) ~= "number" then
         return false

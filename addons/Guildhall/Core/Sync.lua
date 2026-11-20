@@ -4,7 +4,7 @@
 -- Invariant: derived state is still the log's; this file only moves records.
 -- Wire prefix and grammar are pinned in goose-deuce.md.
 
-local _, ns = ...
+local ADDON_NAME, ns = ...
 if type(ns) ~= "table" then
     ns = {}
 end
@@ -294,10 +294,49 @@ function ns.Sync.report()
     )
 end
 
-ns.Sync.log = ns.Log.new()
+-- [2026-11-19 T-050] Persist the log across a solo reload. SavedVariables are
+-- restored into _G before addon files run (the client contract, reproduced by
+-- the headless runtime), so restore from the account DB here, then ALIAS the
+-- live log into it: the client flushes _G[GuildhallDB] on /reload and logout,
+-- so every Log.apply mutation rides along with no second write path.
+-- Log.compact shrinks the same table, so the persisted form stays bounded by
+-- the checkpoint rules (SPEC-GUILDHALL §4). Additive field; schema stays 2.
+local saved_db = _G["GuildhallDB"]
+if type(saved_db) == "table" then
+    ns.Sync.log = ns.Log.restore(saved_db.log)
+    saved_db.log = ns.Sync.log
+else
+    ns.Sync.log = ns.Log.new()
+end
 ns.Sync.throttle = ns.Throttle.new()
 if ns.Trust ~= nil then
     ns.Trust.log = ns.Sync.log
+end
+
+-- [2026-11-19 T-050] First login: the account DB may not exist until
+-- Store.migrate runs on ADDON_LOADED (Store loads first, so its handler runs
+-- first). Adopt any persisted log, then alias the live log into the DB so the
+-- client's reload/logout flush carries it. On later loads the alias already
+-- holds and this is a no-op.
+if type(CreateFrame) == "function" then
+    local persist_frame = CreateFrame("Frame")
+    persist_frame:RegisterEvent("ADDON_LOADED")
+    persist_frame:SetScript("OnEvent", function(_, _, loaded)
+        if loaded ~= ADDON_NAME then
+            return
+        end
+        local db = _G[ADDON_NAME .. "DB"]
+        if type(db) ~= "table" or db.log == ns.Sync.log then
+            return
+        end
+        if type(db.log) == "table" then
+            ns.Sync.log = ns.Log.restore(db.log)
+            if ns.Trust ~= nil then
+                ns.Trust.log = ns.Sync.log
+            end
+        end
+        db.log = ns.Sync.log
+    end)
 end
 
 if type(C_ChatInfo) == "table" and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then

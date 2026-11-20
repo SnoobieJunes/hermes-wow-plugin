@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — Bundled tracker HK-block test red at HEAD; owed to T-080  [deferred]
+- Task: T-050 verification (wow_test full bundled run); the owed item is T-080
+- What: Running wow_test over all Guildhall Tests/*.lua for T-050 exposed battleground_and_hk_block_claim failing (5 ~= 6). A stash check proved the identical failure at HEAD dd57ce2 without any T-050 change: pre-existing, not a regression. The pytest gate never ran the full bundled suite, so it stayed latent. Filed T-080; T-050 closes with wow_test 36/37 and the failure named.
+- Why: The bundled harness runs under the full API index with direct set_pvp_kills/fire; the driver-side tracker tests (minimal index) pass. The divergence is the diagnosis T-080 owns. No test was weakened or skipped to force T-050 green.
+- Where: TASKS.md (T-080 filed; T-050 note), goose-deuce.md; addons/Guildhall/Tests/tracker.lua untouched.
+- Plan: the testing protocol says nothing commits red — the pytest gate is green; the bundled-suite failure is a known finding knowingly left unfixed in this commit, recorded here with its owed item per the trigger. docs/PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-19 — Live acceptance recorded; board pinned, T-050 pulled forward  [decision]
 - Task: T-036 / T-050 / T-066 (docs/PLAN.md §5)
 - What: Owner live session on 70959: window + all tabs PASS (line 7), no combat errors PASS (line 15), fresh probe recorded (token probe:1795148502:1). Journal search "Shaper" timed out (section F line 16), the id path resolved Thunderfury (line 17), and the 20:21 reload wiped the in-memory wish (line 18) — live proof of the T-050 gap. Owner pinned board work and said focus on the wishlist: T-050 moves to the front of Now (claimed), T-036 moves to Blocked with the owed lines named (8: board deprioritized + T-050; 9–10: second user via T-076; 11–12: webhook via T-059). T-066 stays open for one shift-click test.
@@ -234,6 +242,7 @@ tag, choose the owing one.
 - Where: `src/wow_addon_forge/blocks/sync/Core/Sync.lua` (`ns.Sync.log = ns.Log.new()`), `addons/Guildhall/Modules/Mirror.lua` (ticker comment), `TASKS.md` T-050.
 - Plan: SPEC-GUILDHALL §4/§11 speak of checkpoints and bounded SavedVariables without pinning log persistence → owed to T-050, filed in this commit. TASKS.md corrected in this commit.
 - Commit(s): this commit
+- [Correction, 2026-11-19: paid by T-050 — the log is restored from and aliased into GuildhallDB.log, so a solo reload keeps every fold; compaction still bounds the persisted form. The mirror test that pinned the empty-after-reload behavior evolved to pin persistence.]
 
 ## 2026-11-11 — Tracker ships without the BG win bonus and the dungeon-completed row  [deferred]
 - Task: T-022 (`docs/SPEC-GUILDHALL.md` §7 earning table, §8.4)

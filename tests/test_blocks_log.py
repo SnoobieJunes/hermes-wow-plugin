@@ -33,6 +33,31 @@ def test_log_selftest_converges_and_compacts() -> None:
     assert dropped >= 1
 
 
+def test_log_restore_roundtrip_and_skips_malformed() -> None:
+    # [2026-11-19 T-050] restore rebuilds a valid log from the persisted form
+    # and skips malformed entries without raising (a corrupt save must load).
+    runtime = new_runtime(sandbox=True)
+    source = (LOG / "Core" / "Log.lua").read_text(encoding="utf-8").replace(TOKEN, "Sample")
+    runtime.execute(source)
+    result = runtime.execute(
+        """
+        local log = SampleLog.new()
+        SampleLog.apply(log, {a = "A-R", s = 1, t = 10, k = "note", p = {text = "hi"}, v = 1})
+        local saved = {by = log.by, count = log.count}
+        saved.by["A-R"][99] = "garbage"
+        saved.by[123] = "bad"
+        saved.by["A-R"][98] = {a = "A-R", s = 98, t = 5, k = "note"}
+        local restored = SampleLog.restore(saved)
+        if restored.count ~= 1 then return "count " .. restored.count end
+        if SampleLog.get(restored, "A-R", 1).p.text ~= "hi" then return "payload lost" end
+        if SampleLog.restore("garbage").count ~= 0 then return "non-table accepted" end
+        if SampleLog.restore(nil).count ~= 0 then return "nil accepted" end
+        return "ok"
+        """
+    )
+    assert result == "ok"
+
+
 def test_core_plus_log_passes_wow_check(tmp_path: Path) -> None:
     name = "Sample"
     addon = tmp_path / name
