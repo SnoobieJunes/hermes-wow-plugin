@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — Browser visual approval delegated; armory mockup moves to T-026  [decision]
+- Task: T-072 / T-026
+- What: The owner delegated the visual call ("just get the thing built and we can test from there", 2026-11-19). T-072 delivers the browser mockup (docs/mockups/item-browser.html, Classic theme matching the live window) and closes under that delegation; chat veto becomes edits on T-073. The armory-style character layout mockup named in T-072's Accept moves to T-026 (the armory roster task) as its own first step — the owner's focus is the browser.
+- Why: Owner delegation in session; the standing concept-approval rule is satisfied by the delegation plus the delivered mockup, not skipped silently.
+- Where: docs/mockups/item-browser.html; TASKS.md (T-072 closed with the delegation noted; T-026 note gains the mockup-first step).
+- Plan: T-072's Accept named both mockups → browser delivered, armory mockup re-homed to T-026. docs/PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-19 — T-070 hardening and CLI placement  [decision]
 - Task: T-070
 - What: (1) The data CLI verb landed in __main__.py (the module CLI that owns env/api/bridge), not cli.py (which owns /wow status|check); T-070's Touches corrected at close. (2) After two failed live attempts, sync gained thread-shared pacing (~28 req/s), 5-attempt Retry-After backoff (capped 30 s), per-kind resumable cache persistence, and phase-error tolerance — the means to the Accept's successful-live-run requirement, proven by the completed run and a 0.6 s live resume pass.

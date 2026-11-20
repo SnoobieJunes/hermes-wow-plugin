@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-19 — T-072 — Item browser mockup delivered (docs/mockups/item-browser.html, Classic theme); visual approval delegated by the owner, the armory-layout mockup moves to T-026 (no user-visible change)
 2026-11-19 — T-071 — Guildhall's data seam: the addon now lazy-loads the item/recipe/creature/quest packs in bounded chunks on first use (nothing at login), searches and filters them, shows pack version and a staleness note when the pack's build differs from the client, and falls back to the journal with a clear note when no pack is installed; pack data never touches guild sync
 2026-11-19 — T-070 — `wow_data` shipped: the plugin syncs Blizzard's official Forever catalog into a 1.92 MB local pack — 16,312 items (both Thunderfury versions included), 2,397 recipes with reagents, 5,285 quests by zone, and creature data — resumable and rate-limit-safe; the item browser's data foundation is ready
 2026-11-19 — T-065 — ForgeProbe gains `/forge killwatch`: it records whether kill GUIDs arrive readable or secret, open world vs instance. First live verdict: open-world kills are readable (Desolace, both PARTY_KILL and UNIT_DIED) — the Tyr's Hand kill auto-count can run natively outside instances; the instance verdict awaits a dungeon run

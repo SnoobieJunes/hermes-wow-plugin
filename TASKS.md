@@ -8,10 +8,6 @@
       Accept: `docs/INGAME-CHECKLIST.md` gains lines outside section A (the five-result guard covers file lines 10–23 and stays untouched) recording whether `PARTY_KILL` and `UNIT_DIED` GUIDs arrive non-secret in the open world and inside an instance, each a dated PASS or FAIL with the build token. If either is secret, the line says kill auto-count stays off. The probe does not register `COMBAT_LOG_EVENT_UNFILTERED`.
       Touches: `addons/ForgeProbe/`, `docs/INGAME-CHECKLIST.md`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: none   Gated: owner
       Note: killwatch shipped and installed 2026-11-19 (6 headless tests; wow_check pass on 70959). Open-world verdict PASS recorded (checklist G19: Desolace kill, both events readable, creature id extractable). Owed: the instance run (G20 NOT RUN) — owner deferred to a later session; close when it carries a result.
-- [ ] T-072 — Item browser mockup and owner visual approval
-      Why: Owner rule: concept approval before build sprints; the browser is the hero surface.
-      Accept: An HTML mockup of the browser tab (icon rows, native-tooltip look, search box, slot/quality/subclass/level/ilvl/source/profession filters) and the armory-style character layout is delivered in chat; the owner's pick or edits are recorded on this task before it closes. No addon code changes.
-      Touches: `docs/mockups/`, `TASKS.md`, `CHANGELOG.md`   Depends: T-068   Gated: none
 - [ ] T-073 — Item browser tab: search, filters, icons, tooltips
       Why: The hero feature: find any item available to the character, natively (SPEC-GUILDHALL §8.9 as amended by T-068).
       Accept: Built through the plugin's tools to the approved mockup. Headless: name search over the pack index returns matches without OnUpdate; filters (slot, quality, armor subclass, required-level range, item-level range, profession/recipe) narrow the cached set; rows carry the icon fileID and quality border via the indexed item-button APIs; C_TooltipInfo.GetItemByID feeds the tooltip; shift-click and Add-to-wishlist write wish.upsert; an empty pack shows the journal fallback; result paging bounds frame count. `wow_check` verdict `pass`. Full gate green. Live click is the owner's retest under T-036, not claimed here.
@@ -75,6 +71,7 @@
       Touches: `addons/Guildhall/Modules/Orders.lua`, `addons/Guildhall/UI/TabOrders.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-021   Gated: none
 - [ ] T-026 — Guildhall Roster: armory-style profiles and professions
       Why: An in-game armory and "who can craft X" (SPEC-GUILDHALL §8.6, amended by T-068).
+      Note: first step is the armory-style character layout mockup for owner approval (moved here from T-072, goose-deuce 2026-11-19).
       Accept: Headless: a profile is published at login and on change, is last-writer-wins, is size-capped, and a profile naming another character is rejected; the tab renders an armory-style paper doll (item buttons per slot, stats, professions, specs) from the profile plus the item pack; recipes publish as a compact list; "who can craft" returns the right members; an optional bridge-pushed armory snapshot (the public armory HTML profile parsed plugin-side) fills offline guildmates' gear and is marked snapshot-dated. `wow_check` verdict `pass`. Full gate green.
       Touches: `addons/Guildhall/Modules/Roster.lua`, `addons/Guildhall/UI/TabRoster.lua`, `addons/Guildhall/Modules/Mirror.lua`, `addons/Guildhall/Guildhall.toc`, `addons/Guildhall/Tests/`, `src/wow_addon_forge/bridge.py`, `tests/`, `CHANGELOG.md`, `TASKS.md`   Depends: T-019, T-071   Gated: none
       Note: re-scoped on 2026-11-18 from plain profiles to the armory-style view (owner armory-data plan).
@@ -115,6 +112,11 @@
 - [-] T-029 — Guildhall Wishlist: the long-haul character plan — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
 
 ## Done
+- [x] T-072 — Item browser mockup and owner visual approval (2026-11-19, this commit)
+      Why: Owner rule: concept approval before build sprints; the browser is the hero surface.
+      Accept: An HTML mockup of the browser tab (icon rows, native-tooltip look, search box, slot/quality/subclass/level/ilvl/source/profession filters) delivered in chat; the owner's pick or edits recorded before close. No addon code changes. (Amended at close: the armory-style character layout mockup moves to T-026 — owner delegation, goose-deuce 2026-11-19.)
+      Touches: `docs/mockups/`, `TASKS.md`, `CHANGELOG.md`, `goose-deuce.md`   Depends: T-068   Gated: none
+      Note: visual approval delegated by the owner 2026-11-19 ("just get the thing built and we can test from there"); docs/mockups/item-browser.html is the record, chat veto becomes edits on T-073.
 - [x] T-071 — Guildhall data seam: versioned pack load and staleness (2026-11-19, this commit)
       Why: The addon must read the pack lazily and say when it is stale, without ever syncing it over the 255-byte wire.
       Accept: Headless: Data/Items.lua (TOC-listed, replacement updates so /reload suffices) loads in bounded chunks on first browser use and not at login; a pack version/build stamp is readable; a mismatch against the live client build surfaces a staleness line; a missing pack degrades to the journal picker and says so; no pack byte enters Sync. `wow_check` verdict `pass`. Full gate green.
