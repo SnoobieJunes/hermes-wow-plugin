@@ -123,6 +123,22 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — Owner live session preempts T-070; parked in stash T-070  [decision]
+- Task: T-070 / T-036 (docs/PLAN.md §5 order)
+- What: The owner returned in-game and offered the live acceptance run. T-070's implementation is complete and hermetically green, but its live-sync attestation failed twice (an IncompleteRead crash, fixed; then a 429 abort at quest/area/363). The rate-limit hardening is agent work; the live acceptance is owner work. Parked T-070 (park note + board commit + pathspec stash "T-070") and claimed T-036 for the live session; T-066's journal check rides the same session.
+- Why: Owner-preempted work parks before the new claim opens (the one-[~] invariant), and the owner's keyboard time is the perishable resource. The stash holds only T-070's named paths; the two old T-005 stashes are untouched.
+- Where: TASKS.md, goose-deuce.md (this commit); stash "T-070" (the product code and docs).
+- Plan: docs/PLAN.md §5 put T-070 ahead of T-036 → the owner's live offer resequences T-036 first; order is priority and owner resequence is sanctioned, so PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
+## 2026-11-19 — AGENTS.md snapshot updates blocked by the approval layer; owed to T-079  [deferred]
+- Task: T-070 (its Touches named AGENTS.md); the owed item is T-079
+- What: The three AGENTS.md edits T-070 carries (version-line date re-stamp, the src layout row naming the gamedata pipeline, the Forever API foot-gun) were refused by the harness approval layer — the approval prompt timed out with the owner in game. Not retried through another tool or path. Filed T-079 (Gated: owner) with the exact proposed changes; T-070 closes with the deferral named on the task.
+- Why: Silence is not consent; the approval boundary is the owner's. The snapshot drift is temporary and recorded elsewhere until T-079 lands: docs/SPEC-PLUGIN.md §3/§11/§13, docs/gate/forever-api-verify.md and the gamedata module headers carry the same facts.
+- Where: TASKS.md (T-079 filed; T-070 note), goose-deuce.md; AGENTS.md unchanged.
+- Plan: AGENTS.md → Maintaining this file says update the snapshot in the same commit → the same-commit rule is breached by the approval boundary, corrected via T-079. docs/PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-18 — The Forever search API cannot enumerate 11 identical-field item slices  [deferred]
 - Task: T-069 (docs/gate/forever-api-verify.md); the owed remainder is T-070
 - What: Token-verified the Forever API live with the owner's free credential. Search pagination is broken in this build (page/_page/offset unusable; 101–1000-match queries truncate silently at 100 rows). Enumerated 13,501 items exactly by adaptive filter partitioning (8,401 queries, 0 errors, 284 s, 12 workers; pack candidate 1.67 MB at 123.6 B/item). 11 residual ilvl-1 slices (quest/junk/consumable families, each >100 items) are identical on every filterable field — binding null, max_count 1, sell_price 0, purchase_price 0 — so partitioning provably cannot split them. Catalog total bounded ≥14,612, ≤24,501. T-069's Accept is amended to the measured count + bounds; the exact total and the complete pack are owed to T-070 (bounded item/{id} crawl over the dense classic range, or the T-077 client-DB2 path).
