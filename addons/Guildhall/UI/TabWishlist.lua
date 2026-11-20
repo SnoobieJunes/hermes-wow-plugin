@@ -1,8 +1,10 @@
--- Wishlist tab for Guildhall (created 2026-11-17, rebuilt 2026-11-18).
+-- Wishlist tab for Guildhall (created 2026-11-17, rebuilt 2026-11-18,
+-- journal search removed 2026-11-20 T-081).
 -- Purpose: the controls a player actually uses sit at the top of the tab.
--- Paste or shift-click an item, pick BIS or upgrade, or search the journal
--- and click a result. The search waits on EJ_IsSearchFinished and re-reads
--- with Wishlist.poll, which does not call EJ_SetSearch again.
+-- Paste or shift-click an item link or id, pick BIS or upgrade, and manage
+-- the wish rows. Catalog search lives in the Browser tab (T-073) over the
+-- installed wow_data pack — the Encounter Journal path timed out on the
+-- live 70959 client and was removed by owner direction (T-081).
 -- Invariants: loading this file creates no frames.
 
 local _, ns = ...
@@ -20,15 +22,6 @@ ns.WishlistTab = {
 
 local MAX_LINES = 8
 local texts = {}
-local result_buttons = {}
-local polls = 0
-
-local HUMAN = {
-    searching = "Searching the journal...",
-    ["journal returned nothing"] = "No journal rows for that name.",
-    ["journal rows have no item link yet"] = "Found rows. Waiting on item links.",
-    ["journal search did not finish"] = "Journal search timed out. Try again.",
-}
 
 local function dress_edit(edit)
     pcall(edit.SetAutoFocus, edit, false)
@@ -74,8 +67,7 @@ local function refresh()
         end
     end
     if ns.WishlistTab.note_text ~= nil then
-        local raw = ns.WishlistTab.note
-        local shown_note = HUMAN[raw] or raw
+        local shown_note = ns.WishlistTab.note
         if shown_note == "" and #rows == 0 then
             shown_note = "Nothing on this character yet."
         end
@@ -88,18 +80,6 @@ local function refresh()
             mark = mark .. "  —  " .. extra
         end
         ns.WishlistTab.feedback_text:SetText(mark)
-    end
-    local found = ns.Wishlist._rows or {}
-    for i = 1, #result_buttons do
-        local button = result_buttons[i]
-        local row = found[i]
-        if row ~= nil then
-            local name = row.name or ("item " .. row.item)
-            button:SetText(name:sub(1, 22))
-            button:Show()
-        else
-            button:Hide()
-        end
     end
 end
 
@@ -136,41 +116,10 @@ function ns.WishlistTab.add_text(text, priority)
     return id
 end
 
-local function poll_search()
-    if ns.Wishlist.note ~= "searching" then
-        refresh()
-        return
-    end
-    polls = polls + 1
-    if polls > 12 then
-        ns.Wishlist.note = "journal search did not finish"
-        refresh()
-        return
-    end
-    ns.Wishlist.poll()
-    refresh()
-    if ns.Wishlist.note == "searching" and type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(0.25, poll_search)
-    end
-end
-
-function ns.WishlistTab.run_search(query)
-    if type(query) ~= "string" or query:gsub("%s+", "") == "" then
-        say("Type an item name, then Search.")
-        return
-    end
-    polls = 0
-    ns.Wishlist.search(query)
-    refresh()
-    if ns.Wishlist.note == "searching" and type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(0.25, poll_search)
-    end
-end
-
--- [2026-11-18 T-067] This client inserts links through ChatFrameUtil.InsertLink.
--- ChatEdit_InsertLink is not in the 1.60.1 index. rawget so a missing
--- utility is nil here and in the headless VM, instead of an unknown-global
--- error. Without the hook, shift-click goes to chat and the box stays empty.
+-- [2026-11-18 T-067, re-stamped 2026-11-20 T-081] This client inserts links
+-- through ChatFrameUtil.InsertLink; ChatEdit_InsertLink is not in the 1.60.1
+-- index. rawget so a missing utility is nil here and in the headless VM.
+-- Only the id box takes links now — the journal search box is gone (T-081).
 local function hook_links()
     if ns.WishlistTab._hooked then
         return
@@ -189,11 +138,6 @@ local function hook_links()
         local id_box = ns.WishlistTab.id_box
         if id_box ~= nil and id_box:IsVisible() and id_box:HasFocus() and type(link) == "string" then
             id_box:Insert(link)
-            return true
-        end
-        local search = ns.WishlistTab.search_box
-        if search ~= nil and search:IsVisible() and search:HasFocus() and type(link) == "string" then
-            search:Insert(link:match("%[(.-)%]") or link)
             return true
         end
         return previous(...)
@@ -250,50 +194,26 @@ local function build(frame)
         say("Marked. Add or shift-click an item.")
     end)
 
-    label(frame, "Journal search", 8, -64)
-    local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    search:SetSize(280, 24)
-    search:SetPoint("TOPLEFT", 12, -84)
-    dress_edit(search)
-    local search_button = button(frame, "Search", 72)
-    search_button:SetPoint("LEFT", search, "RIGHT", 8, 0)
-    search_button:SetScript("OnClick", function()
-        ns.WishlistTab.run_search(search:GetText() or "")
-    end)
-    search:SetScript("OnEnterPressed", function()
-        ns.WishlistTab.run_search(search:GetText() or "")
-    end)
-    ns.WishlistTab.search_box = search
-    for i = 1, 4 do
-        local result = button(frame, "Add", 168)
-        result:SetPoint("TOPLEFT", 8 + (i - 1) * 176, -116)
-        result:Hide()
-        result:SetScript("OnClick", function()
-            local added, err = ns.Wishlist.add_result(i, ns.WishlistTab.priority)
-            if added == nil then
-                say(err or "No result to add.")
-            else
-                say("Added from the journal.")
-            end
-        end)
-        result_buttons[i] = result
-    end
+    -- [2026-11-20 T-081] Where search went: one catalog surface, the Browser
+    -- tab. The old journal box timed out live; this pointer replaces it.
+    local pointer = label(frame, "Search the full catalog in the Browser tab.", 8, -64)
+    pointer:SetTextColor(0.78, 0.66, 0.38)
 
     local feedback = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    feedback:SetPoint("TOPLEFT", 8, -146)
+    feedback:SetPoint("TOPLEFT", 8, -88)
     feedback:SetWidth(680)
     feedback:SetJustifyH("LEFT")
     ns.WishlistTab.feedback_text = feedback
     local note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    note:SetPoint("TOPLEFT", 8, -164)
+    note:SetPoint("TOPLEFT", 8, -106)
     note:SetWidth(680)
     note:SetJustifyH("LEFT")
     ns.WishlistTab.note_text = note
 
-    label(frame, "Your wishes", 8, -188)
+    label(frame, "Your wishes", 8, -130)
     for i = 1, MAX_LINES do
         local text = frame:CreateFontString(nil, "OVERLAY", font)
-        text:SetPoint("TOPLEFT", 8, -208 - (i - 1) * 16)
+        text:SetPoint("TOPLEFT", 8, -150 - (i - 1) * 16)
         text:SetWidth(680)
         text:SetJustifyH("LEFT")
         texts[i] = text

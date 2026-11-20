@@ -131,11 +131,11 @@ def test_paging_bounds_the_frame_pool() -> None:
     assert ann.errors == []
 
 
-def test_empty_pack_shows_the_journal_fallback() -> None:
+def test_empty_pack_shows_the_install_fallback() -> None:
     _world, ann = _client(73003)
     _open_browser(ann)
     ann.run_lua("Guildhall.BrowserTab.run_search('anything')")
     feedback = ann.run_lua("return Guildhall.BrowserTab.feedback")
-    assert "journal" in feedback
+    assert "pack" in feedback and "wow_data" in feedback
     assert ann.run_lua("return Guildhall.BrowserTab.fallback_button ~= nil") is True
     assert ann.errors == []

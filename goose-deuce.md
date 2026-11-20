@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-20 — Journal search removed; the Browser pack is the catalog  [decision]
+- Task: T-081 (drops T-066)
+- What: Owner direction in the live session ("its working i was using the old tab, remove that"): the Wishlist tab's Encounter Journal search (box, Search button, result rows, EJ_SetSearch/poll/add_result/browse machinery, EJ_LOOT_DATA_RECIEVED re-poll) is removed. The Browser tab's installed wow_data pack is the only catalog search. The no-pack fallback note now names `wow_data install` and the still-working id/link path instead of the journal. T-066 (live journal check) is dropped — its subject no longer exists; the shift-click clause it owed is covered by the T-073/T-036 live retest.
+- Why: The journal search timed out on the live 70959 client (recorded 2026-11-19, checklist F16) and two search surfaces confused the owner mid-play. One working surface beats one broken fallback.
+- Where: addons/Guildhall/Modules/Wishlist.lua, UI/TabWishlist.lua, UI/TabBrowser.lua, Modules/ItemData.lua; tests (removal regression seen failing against the pre-removal tree); docs/SPEC-GUILDHALL.md §8.9/§12 amended in this commit.
+- Plan: SPEC-GUILDHALL §8.9 named the journal as fallback and source toggle → amended here (the deviation falsifies the spec, so it is corrected now, not at the sweep). docs/PLAN.md is not falsified.
+- Commit(s): this commit
+
 ## 2026-11-19 — Browser visual approval delegated; armory mockup moves to T-026  [decision]
 - Task: T-072 / T-026
 - What: The owner delegated the visual call ("just get the thing built and we can test from there", 2026-11-19). T-072 delivers the browser mockup (docs/mockups/item-browser.html, Classic theme matching the live window) and closes under that delegation; chat veto becomes edits on T-073. The armory-style character layout mockup named in T-072's Accept moves to T-026 (the armory roster task) as its own first step — the owner's focus is the browser.

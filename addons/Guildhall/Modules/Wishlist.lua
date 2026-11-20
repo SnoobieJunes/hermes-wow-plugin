@@ -378,189 +378,16 @@ function ns.Wishlist.add_link(link, priority)
     return ns.Wishlist.add_id(id, priority)
 end
 
--- [2026-11-18 T-067] Only an item link is an item id. The first number from
--- EJ_GetSearchResult is a journal loot id, not an item id (Warcraft Wiki,
--- Forever 1.60.1). A row with no link is not added.
-ns.Wishlist._rows = {}
+-- [2026-11-20 T-081] The Encounter Journal search path (EJ_SetSearch,
+-- EJ_GetSearchResult, poll, add_result) was removed by owner direction: it
+-- timed out on the live 70959 client, and the Browser tab now searches the
+-- installed wow_data pack instead. The note field stays for the tab's status
+-- line; nothing in this module calls the journal anymore.
 ns.Wishlist.note = ""
-ns.Wishlist._query = ""
-local function journal_item(...)
-    local n = select("#", ...)
-    for i = 1, n do
-        local value = select(i, ...)
-        if type(value) == "string" then
-            local id = tonumber(value:match("item:(%d+)"))
-            if id ~= nil then
-                return id, value
-            end
-        end
-    end
-    return nil, nil
-end
 
-local function collect_results()
-    local count = 0
-    if type(EJ_GetNumSearchResults) == "function" then
-        local count_ok, n = pcall(EJ_GetNumSearchResults)
-        if count_ok and type(n) == "number" then
-            count = n
-        end
-    end
-    ns.Wishlist._rows = {}
-    if count < 1 then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    local cap = count
-    if cap > 40 then
-        cap = 40
-    end
-    for i = 1, cap do
-        local ok, a, b, c, d, e, f = pcall(EJ_GetSearchResult, i)
-        if ok then
-            local id, link = journal_item(a, b, c, d, e, f)
-            if id ~= nil then
-                ns.Wishlist._rows[#ns.Wishlist._rows + 1] = {
-                    item = id,
-                    name = type(link) == "string" and link:match("%[(.-)%]") or nil,
-                    instance = type(d) == "number" and d or nil,
-                    encounter = type(e) == "number" and e or nil,
-                }
-            end
-        end
-    end
-    if #ns.Wishlist._rows == 0 then
-        ns.Wishlist.note = "journal rows have no item link yet"
-    else
-        ns.Wishlist.note = ""
-    end
-    return ns.Wishlist._rows, ns.Wishlist.note
-end
-
-function ns.Wishlist.search(query)
-    ns.Wishlist._rows = {}
-    if type(query) ~= "string" then
-        query = ""
-    end
-    if type(EJ_SetSearch) ~= "function" or type(EJ_GetSearchResult) ~= "function" then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    local set_ok = pcall(EJ_SetSearch, query)
-    if not set_ok then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    ns.Wishlist._query = query
-    -- [2026-11-18 T-067] Blizzard's journal finishes on EJ_IsSearchFinished,
-    -- not in the same call as EJ_SetSearch. A false answer means keep waiting.
-    -- A missing function or a nil stub is treated as already finished so the
-    -- headless empty-journal case still reports nothing.
-    if type(EJ_IsSearchFinished) == "function" then
-        local done_ok, done = pcall(EJ_IsSearchFinished)
-        if done_ok and done == false then
-            ns.Wishlist.note = "searching"
-            return ns.Wishlist._rows, ns.Wishlist.note
-        end
-    end
-    return collect_results()
-end
-
--- [2026-11-18 T-067] Re-read the journal without calling EJ_SetSearch again.
--- Calling SetSearch on every poll restarts the search, so it never finishes.
-function ns.Wishlist.poll()
-    if type(EJ_IsSearchFinished) == "function" then
-        local done_ok, done = pcall(EJ_IsSearchFinished)
-        if done_ok and done == false then
-            ns.Wishlist.note = "searching"
-            return ns.Wishlist._rows, ns.Wishlist.note
-        end
-    end
-    if type(EJ_GetSearchResult) ~= "function" then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    return collect_results()
-end
-
-function ns.Wishlist.add_result(index, priority)
-    local row = ns.Wishlist._rows[index]
-    if type(row) ~= "table" then
-        return nil, "missing"
-    end
-    return ns.Wishlist.upsert({
-        item = row.item,
-        name = row.name,
-        instance = row.instance,
-        encounter = row.encounter,
-        priority = priority,
-    })
-end
-
--- [2026-11-17 T-062] Browse is tier, instance, encounter, then loot. The
--- journal item info table is not fully documented in the index, so an item
--- id is taken from itemID or from an item link, and a nil row ends the walk.
-function ns.Wishlist.browse(tier, instance, encounter)
-    ns.Wishlist._rows = {}
-    if type(EJ_SelectTier) ~= "function" then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    if tier ~= nil then
-        pcall(EJ_SelectTier, tier)
-    end
-    if instance ~= nil and type(EJ_SelectInstance) == "function" then
-        pcall(EJ_SelectInstance, instance)
-    end
-    if encounter ~= nil and type(EJ_SelectEncounter) == "function" then
-        pcall(EJ_SelectEncounter, encounter)
-    end
-    local getter = nil
-    if type(C_EncounterJournal) == "table" then
-        getter = C_EncounterJournal.GetLootInfoByIndex
-    end
-    if type(getter) ~= "function" then
-        ns.Wishlist.note = "journal returned nothing"
-        return ns.Wishlist._rows, ns.Wishlist.note
-    end
-    for i = 1, 40 do
-        local ok, info = pcall(getter, i, encounter)
-        if not ok or info == nil then
-            break
-        end
-        local id = nil
-        local name = nil
-        if type(info) == "table" then
-            id = item_id(info.itemID)
-            name = info.name
-            if id == nil and type(info.link) == "string" then
-                id = tonumber(info.link:match("item:(%d+)"))
-                name = name or info.link:match("%[(.-)%]")
-            end
-            if id == nil and type(info.itemLink) == "string" then
-                id = tonumber(info.itemLink:match("item:(%d+)"))
-                name = name or info.itemLink:match("%[(.-)%]")
-            end
-        elseif type(info) == "number" then
-            id = item_id(info)
-        end
-        if id == nil then
-            break
-        end
-        ns.Wishlist._rows[#ns.Wishlist._rows + 1] = {
-            item = id,
-            name = name,
-            instance = instance,
-            encounter = encounter,
-        }
-    end
-    if #ns.Wishlist._rows == 0 then
-        ns.Wishlist.note = "journal returned nothing"
-    else
-        ns.Wishlist.note = ""
-    end
-    return ns.Wishlist._rows, ns.Wishlist.note
-end
+-- [2026-11-20 T-081] Journal browse (EJ_SelectTier/Instance/Encounter +
+-- C_EncounterJournal.GetLootInfoByIndex) removed with the search path: the
+-- Browser tab's pack is the catalog now. See the T-081 note above.
 
 -- [2026-11-17 T-062] Own loot only. "You receive" / "You loot" is the
 -- personal chat line; another player's line is not a mark. The new record
@@ -631,13 +458,9 @@ if type(ns.Dispatch) == "table" and type(ns.Dispatch.Register) == "function" the
             })
         end)
     end
-    if ns.Dispatch:Register("EJ_LOOT_DATA_RECIEVED") then
-        ns.Dispatch:On("EJ_LOOT_DATA_RECIEVED", function()
-            if ns.Wishlist.note == "journal rows have no item link yet" then
-                ns.Wishlist.poll()
-            end
-        end)
-    end
+    -- [2026-11-20 T-081] EJ_LOOT_DATA_RECIEVED re-poll removed with the
+    -- journal search path; ITEM_DATA_LOAD_RESULT above still resolves
+    -- pasted ids.
 end
 
 return ns.Wishlist

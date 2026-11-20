@@ -20,11 +20,10 @@
       Note: resequenced behind T-062..T-064 on 2026-11-17 (owner three-feature plan). The script shipped in 1d30097; the live round trip in Accept is still open. Do not close this on the script alone.
 
 ## Later
-- [ ] T-066 — Live check of the Encounter Journal loot list
-      Why: The wishlist browser is only as good as this client's journal. An empty Forever journal is a recorded result, not a silent pass (SPEC-GUILDHALL §8.9).
-      Accept: After T-062 is installed, `docs/INGAME-CHECKLIST.md` records whether journal search or browse returns Blackmaw Hold, Shaper's Terrace, or the 2026-12-09 raids on the live 1.60.1 client. An empty journal is a dated result, and the line says shift-click still works. Section A's five-result guard stays untouched.
-      Touches: `docs/INGAME-CHECKLIST.md`, `TASKS.md`, `CHANGELOG.md`   Depends: T-062   Gated: owner
-      Note: 2026-11-19 live session recorded section F line 16 (search "Shaper" timed out on 70959) and line 17 (id path PASS). Owed: one shift-click live test to complete the line-17 clause.
+- [ ] T-082 — ItemData surfaces chunk-load failures
+      Why: A pack chunk whose pcall fails is currently skipped silently (Modules/ItemData.lua step()); the engineering standard says errors are surfaced, never swallowed. Discovered during T-081.
+      Accept: A failing chunk increments a visible failure count and note() names it ("N catalog chunks failed to load — re-run wow_data install"); a headless test injects a chunk that errors and asserts the note; full gate green.
+      Touches: `addons/Guildhall/Modules/ItemData.lua`, `addons/Guildhall/Tests/itemdata.lua`, `tests/test_guildhall_itemdata.py`, `CHANGELOG.md`, `TASKS.md`   Depends: T-071   Gated: none
 - [ ] T-074 — Live probe of mail-send APIs and the click-fill ruling
       Why: The owner's mail-assistant wish meets the no-grey-area rule; only the live client says whether SendMail/ClickSendMailItemButton execute from addon code, and policy says whether one-click fill is lawful.
       Accept: `docs/INGAME-CHECKLIST.md` gains lines outside section A recording, at a mailbox, whether `SendMail` and `ClickSendMailItemButton` execute from addon code without ADDON_ACTION_FORBIDDEN (dated PASS/FAIL with the build token), and the written policy ruling. If PASS and clean: an implementation task is filed for one-click fill (one user action per effect, no auto-send). If FAIL or grey: the line says the mail slip stays the only send path. Section A's five-result guard stays untouched.
@@ -104,10 +103,16 @@
 - [!] T-036 — In-game acceptance of Guildhall — BLOCKED 2026-11-19: solo lines 6, 7, 15 PASS on 70959 and section F recorded (journal search times out; id path works; reload wipes the log). Owed: line 8 (board pinned by owner; T-050 persistence first), lines 9–10 (a second Guildhall user — the T-076 release zip), lines 11–12 (the Discord webhook — T-059). Decision needed: none — unblocks as T-050/T-076/T-059 land and the owner runs the rest.
 
 ## Dropped
+- [-] T-066 — Live check of the Encounter Journal loot list — DROPPED 2026-11-20 (goose-deuce.md 2026-11-20 "Journal search removed; the Browser pack is the catalog")
 - [-] T-028 — Guildhall Quests and Bounties — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
 - [-] T-029 — Guildhall Wishlist: the long-haul character plan — DROPPED 2026-11-17 (goose-deuce.md 2026-11-17 "Owner approved three-feature Guildhall plan; T-028 and T-029 dropped")
 
 ## Done
+- [x] T-081 — Remove the journal search; Browser is the one catalog search (2026-11-20, this commit)
+      Why: Owner direction 2026-11-20 ("remove that"): the journal search timed out live and confused the two search surfaces; the Browser pack works.
+      Accept: Wishlist tab has no journal box/Search button/result rows; `Wishlist.search/poll/add_result/browse` and `WishlistTab.run_search` are nil (regression test seen failing against the pre-removal tree); id/link Add, BIS/Upgrade and wish rows still work; the Browser no-pack note names wow_data and the id/link path; spec §8.9/§12 amended; T-066 dropped; `wow_check` pass; full gate green.
+      Touches: `addons/Guildhall/Modules/Wishlist.lua`, `addons/Guildhall/UI/TabWishlist.lua`, `addons/Guildhall/UI/TabBrowser.lua`, `addons/Guildhall/Modules/ItemData.lua`, `addons/Guildhall/Tests/`, `tests/`, `docs/SPEC-GUILDHALL.md`, `CHANGELOG.md`, `TASKS.md`, `goose-deuce.md`   Depends: T-073   Gated: none
+      Note: regression seen FAILED on the stashed pre-removal tree, PASS after pop. ~210 lines of journal machinery removed (search/poll/add_result/browse + EJ_LOOT_DATA_RECIEVED re-poll); Wishlist tab compacted with a pointer to the Browser. T-082 filed for the silent chunk-failure skip found during this task.
 - [x] T-073 — Item browser tab: search, filters, icons, tooltips (2026-11-19, this commit)
       Why: The hero feature: find any item available to the character, natively (SPEC-GUILDHALL §8.9 as amended by T-068).
       Accept: Built through the plugin's tools to the approved mockup. Headless: name search over the pack index returns matches without OnUpdate; filters (slot, quality, armor subclass, required-level range, item-level range, profession/recipe) narrow the cached set; rows carry the icon fileID and quality border via the indexed item-button APIs; C_TooltipInfo.GetItemByID feeds the tooltip; shift-click and Add-to-wishlist write wish.upsert; an empty pack shows the journal fallback; result paging bounds frame count. `wow_check` verdict `pass`. Full gate green. Live click is the owner's retest under T-036, not claimed here.

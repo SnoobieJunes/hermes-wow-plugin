@@ -381,7 +381,9 @@ local function build(frame)
     ns.BrowserTab.page_text:ClearAllPoints()
     ns.BrowserTab.page_text:SetPoint("LEFT", next_btn, "RIGHT", 10, 0)
 
-    local fallback = button(frame, "Open Wishlist (journal search)", 220)
+    -- [2026-11-20 T-081] No-pack fallback points at the id/link path (the
+    -- journal search was removed); the Browser note explains wow_data.
+    local fallback = button(frame, "Add by id / link (Wishlist)", 220)
     fallback:SetPoint("TOPLEFT", 12, -118)
     fallback:Hide()
     fallback:SetScript("OnClick", function()

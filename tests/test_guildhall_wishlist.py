@@ -98,41 +98,20 @@ def test_wishlist_tab_add_and_rules_toggle() -> None:
     )
 
 
-def test_empty_journal_says_so_and_pasted_id_still_adds() -> None:
+def test_journal_search_path_is_gone() -> None:
+    # T-081 regression: fails against the pre-removal tree, where search /
+    # poll / add_result / browse / run_search all existed. The id path must
+    # still work with no pack installed.
     _, ann, _bob = _world(62004)
     assert ann.run_lua('return Guildhall.Window.show_tab("wishlist")') is True
-    ann.run_lua('Guildhall.Wishlist.search("helm")')
-    assert ann.run_lua("return Guildhall.Wishlist.note") == "journal returned nothing"
-    ann.run_lua("Guildhall.WishlistTab.refresh()")
-    assert ann.run_lua("return Guildhall.WishlistTab.note") == "journal returned nothing"
+    assert ann.run_lua("return Guildhall.Wishlist.search") is None
+    assert ann.run_lua("return Guildhall.Wishlist.poll") is None
+    assert ann.run_lua("return Guildhall.Wishlist.add_result") is None
+    assert ann.run_lua("return Guildhall.Wishlist.browse") is None
+    assert ann.run_lua("return Guildhall.WishlistTab.run_search") is None
+    assert ann.run_lua("return Guildhall.WishlistTab.search_box") is None
     assert ann.run_lua("return Guildhall.Wishlist.add_id(77)")
     assert _mine(ann) == "77:upgrade:p:o"
-
-
-def test_fake_journal_row_can_be_added() -> None:
-    _, ann, _bob = _world(62005)
-    ann.run_lua(
-        "EJ_SetSearch = function() end\n"
-        "EJ_GetNumSearchResults = function() return 1 end\n"
-        "EJ_GetSearchResult = function() "
-        'return 19019, 2, 1, 409, 0, "|Hitem:19019:|h[Thunderfury]|h" end'
-    )
-    ann.run_lua('Guildhall.Wishlist.search("thunder")')
-    assert ann.run_lua("return #Guildhall.Wishlist._rows") == 1
-    assert ann.run_lua("return Guildhall.Wishlist.add_result(1)")
-    assert _mine(ann).startswith("19019:")
-
-
-def test_browse_row_can_be_added() -> None:
-    _, ann, _bob = _world(62007)
-    ann.run_lua(
-        "C_EncounterJournal.GetLootInfoByIndex = function(index) "
-        "if index == 1 then return { itemID = 19019 } end end"
-    )
-    ann.run_lua("Guildhall.Wishlist.browse(1, 2, 3)")
-    assert ann.run_lua("return #Guildhall.Wishlist._rows") == 1
-    assert ann.run_lua("return Guildhall.Wishlist.add_result(1)")
-    assert _mine(ann).startswith("19019:")
 
 
 def test_own_loot_chat_marks_the_wish() -> None:

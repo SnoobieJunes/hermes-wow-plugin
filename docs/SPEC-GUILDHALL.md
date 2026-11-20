@@ -426,8 +426,9 @@ Many wishes per character, cap 40. The unique key is the item id, not the
 slot — three weapons is legal. Each wish carries an item id, an optional slot
 filled once `C_Item` resolves the item, a priority (`BIS`, `upgrade`, `alt`,
 `transmog`, `bank`), a short note, the author's class copied onto the record
-so the guild view does not wait on Roster, and a source tag when it came from
-the journal (instance id, encounter id). An id the client cannot resolve yet
+so the guild view does not wait on Roster, and optional instance/encounter
+source tags (legacy schema fields; the journal path was removed in T-081).
+An id the client cannot resolve yet
 is stored and shown pending. Kinds: `wish.upsert` and `wish.clear` (member,
 self only, last-writer-wins per item id).
 
@@ -440,14 +441,11 @@ The picker, in this order (amended 2026-11-18, T-068):
   profession/recipe; source filters (zone, drops-from, vendor, quest reward)
   come from the optional QuestieDB runtime read (T-075) and hide when it is
   absent. The pack is a dictionary, not guild state: it never enters Sync.
-- The Encounter Journal is the fallback when no pack is installed, and stays
-  available as a source toggle: search uses `EJ_SetSearch` and
-  `EJ_GetSearchResult`; browse is tier, instance, encounter, loot via
-  `EJ_SelectTier`, `EJ_SelectInstance`, `EJ_SelectEncounter`, and
-  `C_EncounterJournal.GetLootInfoByIndex`. The default browse is the current
-  endgame tier; a toggle shows the rest. An empty journal is a recorded
-  result (T-066), not a silent pass; the tab says the journal returned
-  nothing, and the pack or a pasted id still works.
+- [2026-11-20 T-081] The Encounter Journal is no longer a search path or a
+  fallback: it timed out on the live 70959 client, and the owner directed its
+  removal. The installed pack is the only catalog search; with no pack the
+  Browser says to run `wow_data install`, and the Wishlist id/link path still
+  works. `Wishlist.search/poll/add_result/browse` are gone (regression-tested).
 - A row stays "loading" until `C_Item.GetItemInfoInstant` returns a name. A
   blank name is not success.
 - Shift-click of an item link accepts any item the client can parse.
@@ -463,9 +461,9 @@ list, that wish is marked looted. That is chat text, not the combat log.
 Tab: my list, and the guild conflicts. Headless: the cap holds; a second
 upsert of the same id replaces; clear removes one; a wish naming another
 character is rejected; two `BIS` wishes on one id are flagged; an unresolved
-id is kept pending; an empty journal still accepts a pasted id and says the
-journal returned nothing; a pack search returns matches without OnUpdate; a
-missing pack falls back to the journal and says so.
+id is kept pending; the journal search path is absent (T-081 regression); a
+pack search returns matches without OnUpdate; a missing pack names
+`wow_data install` and the id/link path still adds.
 
 ### 8.10 Plans
 Personal improvement plans that replace parse-chasing. Kinds: `plan.set`

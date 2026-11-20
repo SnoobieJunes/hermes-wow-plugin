@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-20 — T-081 — Removed the Wishlist tab's journal search (it timed out in the live client): the Browser tab is now the one catalog search; Wishlist keeps id/link Add, BIS/Upgrade and your wish rows, and points at the Browser for name search; with no pack installed the Browser says to run wow_data install
 2026-11-19 — T-073 — The Item Browser tab: search all 16,312 catalog items by name, cycle filters (slot, quality, level range, profession), paged icon rows with quality borders and game tooltips, one-click +Wish, shift-click an item link to wish it, and a clear journal-fallback note when no pack is installed
 2026-11-19 — T-072 — Item browser mockup delivered (docs/mockups/item-browser.html, Classic theme); visual approval delegated by the owner, the armory-layout mockup moves to T-026 (no user-visible change)
 2026-11-19 — T-071 — Guildhall's data seam: the addon now lazy-loads the item/recipe/creature/quest packs in bounded chunks on first use (nothing at login), searches and filters them, shows pack version and a staleness note when the pack's build differs from the client, and falls back to the journal with a clear note when no pack is installed; pack data never touches guild sync

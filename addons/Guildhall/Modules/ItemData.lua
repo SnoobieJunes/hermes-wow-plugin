@@ -65,7 +65,10 @@ end
 
 function ns.ItemData.note()
     if ns.ItemData.state == "empty" then
-        return "No item pack installed — using the journal. Run wow_data install to fill the catalog."
+        -- [2026-11-20 T-081] The journal is no longer a fallback (removed by
+        -- owner direction); an empty pack points at wow_data and the id/link
+        -- path in Wishlist, which still works without a pack.
+        return "No item pack installed — run wow_data install to fill the catalog. Wishlist still adds items by id or link."
     end
     if ns.ItemData.stale() then
         local v = ns.ItemData.version()

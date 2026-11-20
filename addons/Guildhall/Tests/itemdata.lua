@@ -5,13 +5,13 @@
 -- Note: ann:eval is the headless test client's sandboxed Lua seam (the same
 -- API every Tests/*.lua file uses), not Python eval; it runs only in the VM.
 
-test('empty_pack_degrades_to_journal', function(ctx)
+test('empty_pack_points_at_wow_data', function(ctx)
     local ann = ctx.world:client('Ann', 1)
     assert_eq(ann:eval('return Guildhall.ItemData.available()'), false, 'no pack shipped')
     ann:eval('Guildhall.ItemData.load()')
     assert_eq(ann:eval('return Guildhall.ItemData.state'), 'empty', 'empty state')
     local note = ann:eval('return Guildhall.ItemData.note()')
-    assert_true(string.find(note, 'journal', 1, true), 'the note names the journal fallback')
+    assert_true(string.find(note, 'wow_data', 1, true), 'the note names the pack fix')
 end)
 
 test('injected_pack_loads_and_searches', function(ctx)

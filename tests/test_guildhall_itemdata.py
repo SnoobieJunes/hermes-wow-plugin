@@ -70,7 +70,7 @@ def test_placeholder_pack_degrades_to_journal_and_says_so() -> None:
     ann.run_lua("Guildhall.ItemData.load()")
     assert ann.run_lua("return Guildhall.ItemData.state") == "empty"
     note = ann.run_lua("return Guildhall.ItemData.note()")
-    assert "journal" in note and "wow_data" in note
+    assert "wow_data" in note and "Wishlist" in note
     assert ann.errors == []
 
 
