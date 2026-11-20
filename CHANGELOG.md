@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-20 — T-083 — wow_install no longer wipes your installed item catalog: a reinstall keeps generated Data packs when the repo ships empty placeholders (and says which files it kept); fixes the "no pack installed" message after an addon update
 2026-11-20 — T-081 — Removed the Wishlist tab's journal search (it timed out in the live client): the Browser tab is now the one catalog search; Wishlist keeps id/link Add, BIS/Upgrade and your wish rows, and points at the Browser for name search; with no pack installed the Browser says to run wow_data install
 2026-11-19 — T-073 — The Item Browser tab: search all 16,312 catalog items by name, cycle filters (slot, quality, level range, profession), paged icon rows with quality borders and game tooltips, one-click +Wish, shift-click an item link to wish it, and a clear journal-fallback note when no pack is installed
 2026-11-19 — T-072 — Item browser mockup delivered (docs/mockups/item-browser.html, Classic theme); visual approval delegated by the owner, the armory-layout mockup moves to T-026 (no user-visible change)
