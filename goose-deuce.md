@@ -123,6 +123,14 @@ tag, choose the owing one.
 <!-- Real entries accumulate below, NEWEST AT THE TOP. The top entries are
      session-start required reading (count: AGENTS.md → Session ritual). -->
 
+## 2026-11-19 — Instance kill-GUID run deferred by the owner; T-065 stays open  [deferred]
+- Task: T-065 (checklist G20); the owed item is T-065 itself (still live, Gated: owner)
+- What: The killwatch probe shipped, installed, and recorded the open-world verdict (G19 PASS: Desolace kill, PARTY_KILL and UNIT_DIED both readable, creature id extractable, build 70959). The owner did not run an instance ("we will have to test that later"), so G20 stays NOT RUN and T-065 remains open until the instance line carries a dated result. The probe code and tests commit now; the close waits for the evidence.
+- Why: Owner deferral in session 2026-11-19. Kill auto-count inside instances stays off until G20 lands — the open-world PASS does not extend to instances (identity restriction may differ there).
+- Where: docs/INGAME-CHECKLIST.md (section G), TASKS.md (T-065 note), CHANGELOG.md, addons/ForgeProbe/Core.lua, tests/test_forgeprobe_killwatch.py.
+- Plan: T-065's Accept names both lines → one is recorded, one is owed; the task stays live rather than closing on partial evidence. docs/PLAN.md is not falsified; nothing to fold.
+- Commit(s): this commit
+
 ## 2026-11-19 — Bundled tracker HK-block test red at HEAD; owed to T-080  [deferred]
 - Task: T-050 verification (wow_test full bundled run); the owed item is T-080
 - What: Running wow_test over all Guildhall Tests/*.lua for T-050 exposed battleground_and_hk_block_claim failing (5 ~= 6). A stash check proved the identical failure at HEAD dd57ce2 without any T-050 change: pre-existing, not a regression. The pytest gate never ran the full bundled suite, so it stayed latent. Filed T-080; T-050 closes with wow_test 36/37 and the failure named.

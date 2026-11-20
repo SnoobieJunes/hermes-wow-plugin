@@ -63,4 +63,11 @@ Format of a result: `Result: PASS | FAIL | NOT RUN — <date> <build> — <what 
 17. The id path and shift-click accept items outside the journal.
     Result: PASS (id path) — 2026-11-19 1.60.1.70959 — pasted id 19019 resolved to "Thunderfury, Blessed Blade of the Windseeker" and displayed as an upgrade wish (owner screenshot). Shift-click: NOT RUN this session — one live test still owed.
 18. Wishes survive `/reload`.
-    Result: FAIL — 2026-11-19 1.60.1.70959 — the Thunderfury wish visible at 20:16 was gone after the 20:21 /reload (GuildhallDB.applied empty). The replicated log is not persisted across a solo reload: T-050, pulled to the front of the queue by the owner.
+    Result: PASS — 2026-11-19 1.60.1.70959 — retest after T-050: the owner re-added Thunderfury (19019), /reload, and the wish remained (owner report "Still there"); wow_savedvars confirms GuildhallDB.log.count=1 with the wish.upsert record (item 19019, pending=false, class PALADIN) persisted on disk. The 20:21 wipe (T-050 gap) is closed.
+
+## G. Kill-GUID readability (T-065; added 2026-11-19)
+
+19. Open-world PARTY_KILL / UNIT_DIED GUIDs arrive non-secret.
+    Result: PASS — 2026-11-19 1.60.1.70959 — /forge killwatch recorded a Desolace kill (t=1795156292): PARTY_KILL and UNIT_DIED both secret=false with the readable GUID "Creature-0-6824-1-2-4632-48F29CE2DE" (creature id 4632 extractable); both events registered=true; no ADDON_ACTION_FORBIDDEN; restrictions inactive. Kill auto-count (SPEC-GUILDHALL §8.8) can run natively in the open world with no user input.
+20. Instance PARTY_KILL / UNIT_DIED GUIDs arrive non-secret.
+    Result: NOT RUN — 2026-11-19 — the owner deferred the instance run to a later session. Kill auto-count inside instances stays off until this line carries a dated result; the open-world PASS does not extend to instances.

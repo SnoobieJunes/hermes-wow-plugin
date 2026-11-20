@@ -7,7 +7,7 @@
 --   `count` and refresh `time` instead of flooding the ring.
 -- - Every capability probe step is guarded with `pcall` and `C_EventUtils.IsEventValid`, so an
 --   absent or restricted API/event is recorded as data rather than raising a secondary Lua error.
--- - Slash command `/forge` (empty arg, `probe`, `status`, `clear`) is safe during `wow_check`.
+-- - Slash command `/forge` (empty arg, `probe`, `status`, `clear`, `killwatch`) is safe during `wow_check`.
 
 local ADDON_NAME, ns = ...
 
@@ -259,8 +259,11 @@ function ns:RunProbe(announce)
         echo_sender = nil,
         skipped_reason = nil,
     }
+    -- [2026-11-19 T-065] A probe run must not wipe an active killwatch ring.
+    local previousKillwatch = db.probe and db.probe.killwatch or nil
     db.probe = {
         probed_at = GetServerTime(),
+        killwatch = previousKillwatch,
         build = {
             version = tostring(version or ""),
             build = tostring(buildNum or ""),
@@ -293,6 +296,112 @@ function ns:RunProbe(announce)
     return db.probe
 end
 
+-- [2026-11-19 T-065] Kill-GUID watch: records whether PARTY_KILL / UNIT_DIED
+-- GUIDs arrive readable or secret, tagged open-world vs instance, so the kill
+-- auto-count decision (SPEC-GUILDHALL §8.8, T-064) rests on live data. Never
+-- registers COMBAT_LOG_EVENT_UNFILTERED (client-forbidden, T-058). Entries
+-- live in ForgeProbeDB.probe.killwatch so wow_errors surfaces them; the ring
+-- is bounded, and only readable GUIDs are stored (a secret one stays opaque —
+-- no arithmetic, no concatenation, SPEC-GUILDHALL §2.2).
+local KILLWATCH_MAX = 40
+local killFrame = CreateFrame("Frame")
+
+local function killwatchTable()
+    local db = ensureDB()
+    if type(db.probe) ~= "table" then
+        db.probe = {}
+    end
+    if type(db.probe.killwatch) ~= "table" then
+        db.probe.killwatch = { active = false, entries = {} }
+    end
+    if type(db.probe.killwatch.entries) ~= "table" then
+        db.probe.killwatch.entries = {}
+    end
+    return db.probe.killwatch
+end
+
+local function recordKill(eventName, guid)
+    local kw = killwatchTable()
+    -- [2026-11-19 T-065] Read the globals INSIDE the closure: pcall(GetZoneText)
+    -- would evaluate the global before pcall runs, and the headless strict guard
+    -- raises on an unknown global (GetZoneText is absent from the minimal index).
+    local secretOk, secret = pcall(function() return issecretvalue(guid) end)
+    local secretFlag = nil
+    if secretOk then
+        secretFlag = secret == true
+    end
+    local zone = ""
+    -- [2026-11-19 T-065] rawget: GetZoneText is optional (absent from the
+    -- minimal headless index); a bare global read would trip the strict guard
+    -- and the static unknown-API check (the T-067 ChatFrameUtil pattern).
+    local zoneFn = rawget(_G, "GetZoneText")
+    if type(zoneFn) == "function" then
+        local zoneOk, zoneText = pcall(zoneFn)
+        if zoneOk and type(zoneText) == "string" then
+            zone = zoneText
+        end
+    end
+    local instOk, inInstance, instanceType = pcall(function() return IsInInstance() end)
+    local _, buildNum = GetBuildInfo()
+    local entry = {
+        event = eventName,
+        secret = secretFlag,
+        zone = zone,
+        in_instance = instOk and inInstance == true or false,
+        instance_type = instOk and tostring(instanceType or "none") or "none",
+        t = GetServerTime(),
+        build = tostring(buildNum or ""),
+    }
+    if secretFlag == false then
+        entry.guid = tostring(guid)
+    end
+    kw.entries[#kw.entries + 1] = entry
+    while #kw.entries > KILLWATCH_MAX do
+        table.remove(kw.entries, 1)
+    end
+end
+
+killFrame:SetScript("OnEvent", function(_, event, ...)
+    if event == "PARTY_KILL" then
+        local _, targetGUID = ...
+        recordKill("PARTY_KILL", targetGUID)
+    elseif event == "UNIT_DIED" then
+        local unitGUID = ...
+        recordKill("UNIT_DIED", unitGUID)
+    end
+end)
+
+local function armKillwatch()
+    local kw = killwatchTable()
+    kw.registered = {}
+    for _, evName in ipairs({ "PARTY_KILL", "UNIT_DIED" }) do
+        local validOk, valid = pcall(C_EventUtils.IsEventValid, evName)
+        local registered = false
+        if validOk and valid == true then
+            pcall(killFrame.RegisterEvent, killFrame, evName)
+            local chkOk, isReg = pcall(killFrame.IsEventRegistered, killFrame, evName)
+            registered = chkOk and isReg == true
+        end
+        kw.registered[evName] = registered
+    end
+end
+
+function ns:StartKillwatch()
+    local kw = killwatchTable()
+    kw.active = true
+    kw.started = GetServerTime()
+    armKillwatch()
+    chatPrint("ForgeProbe: killwatch on — kill mobs in the open world and in an instance, then /reload")
+end
+
+function ns:StopKillwatch()
+    pcall(killFrame.UnregisterEvent, killFrame, "PARTY_KILL")
+    pcall(killFrame.UnregisterEvent, killFrame, "UNIT_DIED")
+    local kw = killwatchTable()
+    kw.active = false
+    chatPrint("ForgeProbe: killwatch off — " .. tostring(#kw.entries) .. " kill(s) recorded")
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 -- [2026-11-11 T-052] No PLAYER_LOGIN registration: the probe used to auto-run
@@ -310,6 +419,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         if loadedName == ADDON_NAME then
             ensureDB()
             C_ChatInfo.RegisterAddonMessagePrefix(ECHO_PREFIX)
+            -- [2026-11-19 T-065] A reload rebuilds the VM: re-arm an active
+            -- killwatch so a hunt can span reloads without retyping the slash.
+            if type(ForgeProbeDB.probe) == "table"
+                and type(ForgeProbeDB.probe.killwatch) == "table"
+                and ForgeProbeDB.probe.killwatch.active == true then
+                armKillwatch()
+            end
         end
     elseif event == "CHAT_MSG_ADDON" then
         local prefix, text, _, sender = ...
@@ -333,6 +449,13 @@ SlashCmdList["FORGEPROBE"] = function(msg)
     local arg = string.lower(string.match(tostring(msg or ""), "^%s*(%S*)") or "")
     if arg == "probe" then
         ns:RunProbe(true)
+    elseif arg == "killwatch" then
+        local kw = killwatchTable()
+        if kw.active == true then
+            ns:StopKillwatch()
+        else
+            ns:StartKillwatch()
+        end
     elseif arg == "clear" then
         local db = ensureDB()
         wipe(db.errors)
