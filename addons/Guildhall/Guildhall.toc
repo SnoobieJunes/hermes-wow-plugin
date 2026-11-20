@@ -17,10 +17,15 @@ Core/Throttle.lua
 Core/Restrict.lua
 Core/Sync.lua
 Core/Trust.lua
+Data/Items.lua
+Data/Recipes.lua
+Data/Creatures.lua
+Data/Quests.lua
 UI/Theme.lua
 UI/Window.lua
 Bridge.lua
 Inbox.lua
+Modules/ItemData.lua
 Modules/Board.lua
 UI/TabBoard.lua
 Modules/Calendar.lua
