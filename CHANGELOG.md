@@ -3,6 +3,7 @@
      `<YYYY-MM-DD> — T-<###> — <what changed, user-visible effect>`
      Internal-only tasks get one line ending `(no user-visible change)`. -->
 
+2026-11-19 — T-073 — The Item Browser tab: search all 16,312 catalog items by name, cycle filters (slot, quality, level range, profession), paged icon rows with quality borders and game tooltips, one-click +Wish, shift-click an item link to wish it, and a clear journal-fallback note when no pack is installed
 2026-11-19 — T-072 — Item browser mockup delivered (docs/mockups/item-browser.html, Classic theme); visual approval delegated by the owner, the armory-layout mockup moves to T-026 (no user-visible change)
 2026-11-19 — T-071 — Guildhall's data seam: the addon now lazy-loads the item/recipe/creature/quest packs in bounded chunks on first use (nothing at login), searches and filters them, shows pack version and a staleness note when the pack's build differs from the client, and falls back to the journal with a clear note when no pack is installed; pack data never touches guild sync
 2026-11-19 — T-070 — `wow_data` shipped: the plugin syncs Blizzard's official Forever catalog into a 1.92 MB local pack — 16,312 items (both Thunderfury versions included), 2,397 recipes with reagents, 5,285 quests by zone, and creature data — resumable and rate-limit-safe; the item browser's data foundation is ready

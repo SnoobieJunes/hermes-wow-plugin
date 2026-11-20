@@ -238,6 +238,44 @@ function ns.ItemData.get(id)
     return ns.ItemData.items[id]
 end
 
+-- [2026-11-19 T-073] Paged search for the browser: an offset slice with the
+-- true total, so pages past the picker's 200-row cap still work. Additive —
+-- search() keeps its contract for the wishlist picker.
+function ns.ItemData.page(query, filters, page, page_size)
+    if ns.ItemData.state ~= "ready" then
+        return nil, "not-loaded"
+    end
+    local q = type(query) == "string" and string.lower(query) or ""
+    local f = type(filters) == "table" and filters or {}
+    local size = type(page_size) == "number" and page_size > 0 and math.floor(page_size) or 50
+    local p = type(page) == "number" and page > 0 and math.floor(page) or 1
+    local offset = (p - 1) * size
+    local results = {}
+    local total = 0
+    for i = 1, #ns.ItemData.names do
+        local entry = ns.ItemData.names[i]
+        if q == "" or string.find(entry.lower, q, 1, true) then
+            local row = ns.ItemData.items[entry.id]
+            if row ~= nil and matches(row, entry.id, f) then
+                total = total + 1
+                if total > offset and #results < size then
+                    results[#results + 1] = {
+                        id = entry.id,
+                        n = row.n,
+                        l = row.l,
+                        r = row.r,
+                        q = row.q,
+                        c = row.c,
+                        s = row.s,
+                        t = row.t,
+                    }
+                end
+            end
+        end
+    end
+    return results, total
+end
+
 function ns.ItemData.recipe_for(item_id)
     return ns.ItemData.crafted_index[item_id]
 end

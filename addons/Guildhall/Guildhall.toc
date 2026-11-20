@@ -37,4 +37,5 @@ Modules/Rules.lua
 UI/TabRules.lua
 Modules/Wishlist.lua
 UI/TabWishlist.lua
+UI/TabBrowser.lua
 Modules/Mirror.lua
